@@ -323,7 +323,7 @@ function App() {
   const [storageToggleNotice, setStorageToggleNotice] = useState("");
   const [workflowStep, setWorkflowStep] = useState("teeth");
   const [flossFocusModes, setFlossFocusModes] = useState(() => {
-    if (typeof window === "undefined") return {};
+    if (typeof window === "undefined" || getStorageConsentStatus() !== "granted") return {};
     try {
       const saved = JSON.parse(window.localStorage.getItem("brushbeats_floss_focus_v1") || "{}");
       return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
