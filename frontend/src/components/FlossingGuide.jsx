@@ -10,13 +10,13 @@ const OPTIONS = [
 
 /** Flossing is intentionally independent of brushing focus and music timing. */
 export default function FlossingGuide({ topTeeth = 0, bottomTeeth = 0, modes = {}, onModesChange, onContinue }) {
-  const [selected, setSelected] = useState(null);
+  const [selected, setSelected] = useState("top-0");
   const teeth = [
     ...Array.from({ length: Math.max(0, Number(topTeeth) || 0) }, (_, i) => ({ key: `top-${i}`, label: `Upper tooth ${i + 1}` })),
     ...Array.from({ length: Math.max(0, Number(bottomTeeth) || 0) }, (_, i) => ({ key: `bottom-${i}`, label: `Lower tooth ${i + 1}` }))
   ];
-  const active = teeth.find((tooth) => tooth.key === selected);
-  const selectedIndex = teeth.findIndex((tooth) => tooth.key === selected);
+  const active = teeth.find((tooth) => tooth.key === selected) || teeth[0] || null;
+  const selectedIndex = active ? teeth.findIndex((tooth) => tooth.key === active.key) : -1;
   const update = (value) => {
     if (!active) return;
     onModesChange({ ...modes, [active.key]: value });
@@ -32,8 +32,8 @@ export default function FlossingGuide({ topTeeth = 0, bottomTeeth = 0, modes = {
             <h3>{jaw === "top" ? "Upper teeth" : "Lower teeth"}</h3>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem" }}>
               {teeth.filter((tooth) => tooth.key.startsWith(jaw + "-")).map((tooth) => (
-                <button type="button" key={tooth.key} aria-pressed={selected === tooth.key}
-                  className={`action-btn ${selected === tooth.key ? "" : "secondary"}`}
+                <button type="button" key={tooth.key} aria-pressed={active?.key === tooth.key}
+                  className={`action-btn ${active?.key === tooth.key ? "" : "secondary"}`}
                   onClick={() => setSelected(tooth.key)}
                   title={`${tooth.label}: ${modes[tooth.key] || "none"}`}>
                   {tooth.label.replace(/^Upper tooth |^Lower tooth /, "")}
@@ -44,6 +44,7 @@ export default function FlossingGuide({ topTeeth = 0, bottomTeeth = 0, modes = {
           </div>
         ))}
       </div>
+      {teeth.length === 0 && <p role="status">Add teeth in the Teeth tab to select flossing focus areas.</p>}
       {active && (
         <div style={{ maxWidth: 440, margin: "1rem auto" }}>
           <svg viewBox="0 0 400 200" role="img" aria-label={`Tooth diagram showing ${(modes[active.key] || "none").replaceAll("-", " ")} focus for ${active.label}`} style={{ width: "100%", height: "auto" }}>
