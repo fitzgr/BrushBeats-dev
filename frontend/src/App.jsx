@@ -322,7 +322,23 @@ function App() {
   const [storageToggleRequest, setStorageToggleRequest] = useState(null);
   const [storageToggleNotice, setStorageToggleNotice] = useState("");
   const [workflowStep, setWorkflowStep] = useState("teeth");
-  const [flossFocusModes, setFlossFocusModes] = useState({});
+  const [flossFocusModes, setFlossFocusModes] = useState(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      const saved = JSON.parse(window.localStorage.getItem("brushbeats_floss_focus_v1") || "{}");
+      return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+    } catch {
+      return {};
+    }
+  });
+  useEffect(() => {
+    if (storageConsent !== "granted") return;
+    try {
+      window.localStorage.setItem("brushbeats_floss_focus_v1", JSON.stringify(flossFocusModes));
+    } catch {
+      // Keep the in-memory selections if browser storage is unavailable.
+    }
+  }, [flossFocusModes, storageConsent]);
   const [brushingHand, setBrushingHand] = useState("right");
   const [brushType, setBrushType] = useState("manual");
   const [overlayThemeChoice, setOverlayThemeChoice] = useState(OVERLAY_THEME_AUTO);
