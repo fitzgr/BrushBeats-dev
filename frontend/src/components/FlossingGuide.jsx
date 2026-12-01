@@ -45,6 +45,27 @@ export default function FlossingGuide({ topTeeth = 0, bottomTeeth = 0, modes = {
         ))}
       </div>
       {active && (
+        <div style={{ maxWidth: 440, margin: "1rem auto" }}>
+          <svg viewBox="0 0 400 200" role="img" aria-label={`Tooth diagram showing ${(modes[active.key] || "none").replaceAll("-", " ")} focus for ${active.label}`} style={{ width: "100%", height: "auto" }}>
+            <rect x="0" y="0" width="400" height="200" rx="16" fill="#e8f5f5" />
+            <path d="M105 35 Q68 28 72 80 L84 153 Q91 182 114 166 L139 130 L163 166 Q188 181 196 150 L207 80 Q210 28 172 35 Q140 48 105 35Z" fill="#fff" stroke="#477a83" strokeWidth="3" />
+            <path d="M237 35 Q200 28 204 80 L216 153 Q223 182 246 166 L271 130 L295 166 Q320 181 328 150 L339 80 Q342 28 304 35 Q272 48 237 35Z" fill="#fff" stroke="#477a83" strokeWidth="3" />
+            <path d="M200 10 Q190 40 200 68 Q211 95 200 124" fill="none" stroke="#2379bb" strokeWidth="5" strokeLinecap="round" strokeDasharray="9 5" />
+            {(() => {
+              const mode = modes[active.key] || "none";
+              if (mode === "none") return null;
+              const left = mode.startsWith("left");
+              const inside = mode.endsWith("inside");
+              const x = left ? 79 : 334;
+              return <path d={`M${x} ${inside ? 92 : 42} q${left ? -13 : 13} 20 0 45`} fill="none" stroke="#e27b35" strokeWidth="9" strokeLinecap="round" />;
+            })()}
+            <text x="115" y="193" textAnchor="middle" fontSize="15" fill="#214d56">Left</text>
+            <text x="280" y="193" textAnchor="middle" fontSize="15" fill="#214d56">Right</text>
+          </svg>
+          <p style={{ textAlign: "center" }}>Blue dashed line: floss path. Orange: selected focus area (schematic).</p>
+        </div>
+      )}
+      {active && (
         <div className="card" role="group" aria-label={`Flossing focus for ${active.label}`}>
           <h3>{active.label} — Hygienist focus</h3>
           <fieldset>
