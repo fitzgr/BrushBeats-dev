@@ -4,6 +4,7 @@ import BPMCalculator from "./components/BPMCalculator";
 import SongList from "./components/SongList";
 import Player from "./components/Player";
 import BrushingGuide from "./components/BrushingGuide";
+import FlossingGuide from "./components/FlossingGuide";
 import HouseholdSetupPanel from "./components/HouseholdSetupPanel";
 import HouseholdOverviewPanel from "./components/HouseholdOverviewPanel";
 import HouseholdManagementPanel from "./components/HouseholdManagementPanel";
@@ -321,6 +322,7 @@ function App() {
   const [storageToggleRequest, setStorageToggleRequest] = useState(null);
   const [storageToggleNotice, setStorageToggleNotice] = useState("");
   const [workflowStep, setWorkflowStep] = useState("teeth");
+  const [flossFocusModes, setFlossFocusModes] = useState({});
   const [brushingHand, setBrushingHand] = useState("right");
   const [brushType, setBrushType] = useState("manual");
   const [overlayThemeChoice, setOverlayThemeChoice] = useState(OVERLAY_THEME_AUTO);
@@ -2560,6 +2562,7 @@ function App() {
           >
             {t("app.workflow.music")}
           </button>
+          <button type="button" className={`workflow-tab${workflowStep === "floss" ? " active" : ""}`} onClick={() => setWorkflowStep("floss")}>Flossing</button>
           <button
             type="button"
             className={`workflow-tab${workflowStep === "brush" ? " active" : ""}`}
@@ -2800,6 +2803,10 @@ function App() {
             onToggleFavorite={handleToggleFavoriteSong}
           />
         </section>
+      )}
+
+      {workflowStep === "floss" && (
+        <FlossingGuide topTeeth={values.top} bottomTeeth={values.bottom} modes={flossFocusModes} onModesChange={setFlossFocusModes} onContinue={() => setWorkflowStep("brush")} />
       )}
 
       {workflowStep === "brush" && (
