@@ -116,6 +116,33 @@ export function buildSegments(topTeeth, bottomTeeth, startSegmentKey = null, opt
   return orderedSegments;
 }
 
+// Floss one contact and then the other before moving to the next tooth.
+// Preserve the chosen starting jaw and direction from the brushing route.
+export function buildFlossingSegments(segments) {
+  const result = [];
+  const seen = new Set();
+  for (const segment of segments) {
+    for (const mapIndex of segment.mapIndices) {
+      const toothKey = `${segment.jaw}:${mapIndex}`;
+      if (seen.has(toothKey)) continue;
+      seen.add(toothKey);
+      // On the upper arch the displayed contact halves are mirrored.
+      // front/back remain the storage and focus-selector identifiers.
+      const firstSurface = segment.jaw === "top" ? "front" : "back";
+      for (const surface of [firstSurface, oppositeSurface(firstSurface)]) {
+        result.push({
+          key: `floss-${surface}-${segment.jaw}-${mapIndex}`,
+          label: `${surface === "front" ? "Right" : "Left"} contact ${segment.jaw}`,
+          jaw: segment.jaw,
+          surface,
+          mapIndices: [mapIndex]
+        });
+      }
+    }
+  }
+  return result;
+}
+
 function buildTransitionPrompt(order, transitionCount, transitionBufferSeconds) {
   if (order === 1 || order === transitionCount) {
     return {
@@ -278,7 +305,7 @@ export function buildTimeline(segments, secondsPerTooth, transitionBufferSeconds
       toothCursor += 1;
     });
 
-    if (segmentIndex < segments.length - 1) {
+    if (segmentIndex < segments.length - 1 && (!options.flossing || segment.jaw !== segments[segmentIndex + 1].jaw)) {
       const transitionOrder = segmentIndex + 1;
       const transitionPrompt = buildTransitionPrompt(transitionOrder, transitionCount, transitionBufferSeconds);
 
@@ -325,15 +352,17 @@ export function buildBrushingSessionTimeline({
   beatsPerMinute = 0,
   focusModes = new Map(),
   extendEnabled = false,
-  focusWeight = 1.5
+  focusWeight = 1.5,
+  flossing = false
 } = {}) {
-  const transitionTimeline = buildTimeline(segments, secondsPerTooth, transitionBufferSeconds);
+  const transitionTimeline = buildTimeline(segments, secondsPerTooth, transitionBufferSeconds, { flossing });
   const totalTransitionSeconds = transitionTimeline
     .filter((entry) => entry.type === "transition")
     .reduce((sum, entry) => sum + (entry.endsAt - entry.startsAt), 0);
   const baseTimeline = buildTimeline(segments, secondsPerTooth, transitionBufferSeconds, {
     toothDurationBudgetSeconds: Math.max(0, Number(baseDurationSeconds) - totalTransitionSeconds),
     beatsPerMinute,
+    flossing,
     uniformToothTiming: extendEnabled,
     toothWeightResolver: ({ jaw, mapIndex, surface }) => {
       if (extendEnabled) return 1;
