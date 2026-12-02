@@ -573,7 +573,7 @@ function RowCelebrationCascade({ celebration, reducedMotion, lowPerformanceMode 
   return <canvas className={`row-celebration-cascade${celebration ? " active" : ""}`} ref={canvasRef} aria-hidden="true" />;
 }
 
-function BrushingGuide({ timer, brushingPhase, values, bpmData, selectedBpm, isMobile, brushingMusicElapsedSeconds, startCountdownRemainingMs = 0, rotatingStartCueMs = 1000, sessionStartSegmentKey = null, brushingHand, showStartingHandCue = false, brushType = "manual", hideIntro = false, onCueChange, completionMessage = "", brushControlCue, primaryBrushActionLabel, onPrimaryBrushAction, onRestartBrushing, rotatingStartEnabled = false, onRotatingStartEnabledChange, onRotatingStartInfoClick, extendEnabled = false, onExtendEnabledChange, onExtendInfoClick, brainChallengeEnabled = false, onBrainChallengeEnabledChange, onBrainChallengeInfoClick, sessionTotalSeconds, ageUiProfile, embedded = false, enableHygienistFocus = false, hygienistFocusModes = null, onHygienistFocusModesChange = null }) {
+function BrushingGuide({ timer, brushingPhase, values, bpmData, selectedBpm, isMobile, brushingMusicElapsedSeconds, startCountdownRemainingMs = 0, rotatingStartCueMs = 1000, sessionStartSegmentKey = null, brushingHand, showStartingHandCue = false, brushType = "manual", hideIntro = false, onCueChange, completionMessage = "", brushControlCue, primaryBrushActionLabel, onPrimaryBrushAction, onRestartBrushing, rotatingStartEnabled = false, onRotatingStartEnabledChange, onRotatingStartInfoClick, extendEnabled = false, onExtendEnabledChange, onExtendInfoClick, brainChallengeEnabled = false, onBrainChallengeEnabledChange, onBrainChallengeInfoClick, sessionTotalSeconds, ageUiProfile, embedded = false, isFlossing = false, enableHygienistFocus = false, hygienistFocusModes = null, onHygienistFocusModesChange = null }) {
   const resetHoldTimerRef = useRef(null);
   const resetHoldTriggeredRef = useRef(false);
   const RESET_HOLD_MS = 700;
@@ -1436,7 +1436,7 @@ function BrushingGuide({ timer, brushingPhase, values, bpmData, selectedBpm, isM
           aria-hidden="true"
         >
             <div className="brush-hand-orientation-visual" aria-hidden="true">
-              <span className="brush-hand-orientation-hand" />
+              {!isFlossing && <span className="brush-hand-orientation-hand" />}
               <button
                 type="button"
                 className="brush-hand-orientation-handle map-hand-orientation-trigger"
@@ -1449,10 +1449,12 @@ function BrushingGuide({ timer, brushingPhase, values, bpmData, selectedBpm, isM
               >
                 <span className="map-brush-action-glyph" aria-hidden="true">{brushActionGlyph}</span>
               </button>
-              <span className="brush-hand-orientation-neck" />
-              <span className="brush-hand-orientation-head">
-                <span className="brush-hand-orientation-bristles" />
-              </span>
+              {isFlossing ? (
+                <svg viewBox="0 0 100 100" width="90" height="90" role="img" aria-label="Floss curved around a tooth" style={{position:"absolute",left:"50%",top:"50%",transform:"translate(-50%,-50%)",pointerEvents:"none",opacity:0.8}}>
+                  <path d="M29 18 Q17 13 18 38 L25 76 Q29 89 39 75 L50 57 L61 75 Q71 89 75 76 L82 38 Q83 13 71 18 Q61 22 50 19 Q39 22 29 18Z" fill="#f5fcff" stroke="#65c8df" strokeWidth="3"/>
+                  <path d="M10 33 Q50 9 90 33 M15 41 Q49 20 79 39 Q90 49 78 60" fill="none" stroke="#16b6c6" strokeWidth="4" strokeLinecap="round"/>
+                </svg>
+              ) : (<><span className="brush-hand-orientation-neck" /><span className="brush-hand-orientation-head"><span className="brush-hand-orientation-bristles" /></span></>)}
             </div>
         </div>
         {brushingPhase === "countdown" && showStartingHandCue && (
@@ -1538,14 +1540,14 @@ function BrushingGuide({ timer, brushingPhase, values, bpmData, selectedBpm, isM
             <section className="brush-focus-editor" role="dialog" aria-modal="true" aria-labelledby="brush-focus-editor-title">
               <div className="brush-focus-editor-heading">
                 <div>
-                  <span className="brush-focus-editor-eyebrow">Adjust brushing time</span>
+                  <span className="brush-focus-editor-eyebrow">{isFlossing ? "Adjust flossing focus areas" : "Adjust brushing time"}</span>
                   <h3 id="brush-focus-editor-title">{focusEditorTooth.label}</h3>
                 </div>
-                <span className="brush-focus-editor-badge">{extendEnabled ? "Extend focus" : "1.5x focus"}</span>
+                <span className="brush-focus-editor-badge">{isFlossing ? "Focus Areas" : extendEnabled ? "Extend focus" : "1.5x focus"}</span>
               </div>
-              <p>{extendEnabled ? "Choose surfaces to revisit after the full-mouth pass." : "Choose which surfaces should receive extra brushing time."}</p>
+              <p>{isFlossing ? "Choose the tooth sides to focus on. Wrap floss in a C-shape around each tooth." : extendEnabled ? "Choose surfaces to revisit after the full-mouth pass." : "Choose which surfaces should receive extra brushing time."}</p>
               {renderFocusEditorContext()}
-              <div className="brush-focus-mode-options" role="radiogroup" aria-label="Brushing focus surface">
+              <div className="brush-focus-mode-options" role="radiogroup" aria-label={isFlossing ? "Flossing focus side" : "Brushing focus surface"}>
                 {HYGIENIST_SURFACE_MODES.map((mode) => (
                   <button
                     key={mode}
@@ -1554,8 +1556,8 @@ function BrushingGuide({ timer, brushingPhase, values, bpmData, selectedBpm, isM
                     aria-pressed={pendingFocusMode === mode}
                     onClick={() => setPendingFocusMode(mode)}
                   >
-                    <strong>{getHygienistModeLabel(mode) || "None"}</strong>
-                    <span>{mode === "none" ? "Use standard time" : extendEnabled ? "Repeat this surface in Extend" : "Add extra time"}</span>
+                    <strong>{isFlossing ? ({none:"None",front:"Left Side",back:"Right Side",both:"Both"}[mode]) : getHygienistModeLabel(mode) || "None"}</strong>
+                    <span>{isFlossing ? (mode === "none" ? "Standard flossing time" : "Wrap around tooth · focus area") : mode === "none" ? "Use standard time" : extendEnabled ? "Repeat this surface in Extend" : "Add extra time"}</span>
                   </button>
                 ))}
               </div>
@@ -1570,7 +1572,7 @@ function BrushingGuide({ timer, brushingPhase, values, bpmData, selectedBpm, isM
                   setFocusEditorTooth(null);
                 }}
               >
-                Return to brushing
+                {isFlossing ? "Return to flossing" : "Return to brushing"}
               </button>
             </section>
           </div>
