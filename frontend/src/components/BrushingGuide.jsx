@@ -1333,15 +1333,29 @@ function BrushingGuide({ timer, brushingPhase, values, bpmData, selectedBpm, isM
           ) : null;
         })}
         <path
-          className={`tooth-face back-face${state.backDone ? " clean" : ""}${state.backExtendPending ? " extend-pending" : ""}${activeSurface === "back" ? " active-surface" : ""}${countdownHighlightsTooth || countdownSurface === "back" ? " countdown-highlight" : ""}${countdownFlashClass}`}
+          className={`tooth-face back-face${state.backDone ? " clean" : ""}${state.backExtendPending ? " extend-pending" : ""}${!isFlossing && activeSurface === "back" ? " active-surface" : ""}${countdownHighlightsTooth || countdownSurface === "back" ? " countdown-highlight" : ""}${countdownFlashClass}`}
           d={toothShape.path}
           clipPath={`url(#${toothId}-back-surface)`}
         />
         <path
-          className={`tooth-face front-face${state.frontDone ? " clean" : ""}${state.frontExtendPending ? " extend-pending" : ""}${activeSurface === "front" ? " active-surface" : ""}${countdownHighlightsTooth || countdownSurface === "front" ? " countdown-highlight" : ""}${countdownFlashClass}`}
+          className={`tooth-face front-face${state.frontDone ? " clean" : ""}${state.frontExtendPending ? " extend-pending" : ""}${!isFlossing && activeSurface === "front" ? " active-surface" : ""}${countdownHighlightsTooth || countdownSurface === "front" ? " countdown-highlight" : ""}${countdownFlashClass}`}
           d={toothShape.path}
           clipPath={`url(#${toothId}-front-surface)`}
         />
+        {isFlossing && isActiveTooth && activeSurface && (() => {
+          // Flossing reuses the two-pass timeline, but the active visual is a
+          // contact edge, never the brushing inside/outside face.
+          const activeContactSide = jaw === "top"
+            ? (activeSurface === "front" ? "right" : "left")
+            : (activeSurface === "front" ? "left" : "right");
+          return (
+            <path
+              className={`tooth-face active-surface floss-active-contact floss-active-${activeContactSide}`}
+              d={toothShape.path}
+              clipPath={`url(#${toothId}-${activeContactSide}-contact)`}
+            />
+          );
+        })()}
         {isFocusTooth && state.backDone && doesModeCoverSurface(focusSurfaceMode, "back") && (
           <path
             className="tooth-focus-complete-marker back-focus-marker"
