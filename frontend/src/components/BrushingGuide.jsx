@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getBrushTechniqueTips } from "../lib/reinforcementMessages";
-import { buildSegments, buildBrushingSessionTimeline, getActiveTimelineEntry } from "../lib/brushingTimeline";
+import { buildSegments, buildFlossingSegments, buildBrushingSessionTimeline, getActiveTimelineEntry } from "../lib/brushingTimeline";
 import { getActiveToothPulseMs } from "../lib/brushingPulse";
 import { buildFocusSurfaceModeMapFromSelector } from "../lib/focusModes";
 import { getToothSurfaceVisualState } from "../lib/brushingSurfaceState";
@@ -605,10 +605,10 @@ function BrushingGuide({ timer, brushingPhase, values, bpmData, selectedBpm, isM
   const celebrationTimerRef = useRef(0);
   const lastCelebratedTransitionRef = useRef("");
   const transitionBufferSeconds = Number(bpmData?.transitionBufferSeconds || 1);
-  const segments = useMemo(
-    () => buildSegments(topTeeth, bottomTeeth, sessionStartSegmentKey, { brushingHand, brushType }),
-    [bottomTeeth, brushType, brushingHand, sessionStartSegmentKey, topTeeth]
-  );
+  const segments = useMemo(() => {
+    const brushingSegments = buildSegments(topTeeth, bottomTeeth, sessionStartSegmentKey, { brushingHand, brushType });
+    return isFlossing ? buildFlossingSegments(brushingSegments) : brushingSegments;
+  }, [bottomTeeth, brushType, brushingHand, isFlossing, sessionStartSegmentKey, topTeeth]);
   // A tooth receives extra care only when it was explicitly selected.
   // Do not recreate an individual's former hygienist recommendations.
   const focusSurfaceModes = useMemo(
@@ -625,9 +625,10 @@ function BrushingGuide({ timer, brushingPhase, values, bpmData, selectedBpm, isM
       beatsPerMinute: guideBpm,
       focusModes: focusSurfaceModes,
       extendEnabled: extendEnabled && enableHygienistFocus,
-      focusWeight: HYGIENIST_FOCUS_WEIGHT
+      focusWeight: HYGIENIST_FOCUS_WEIGHT,
+      flossing: isFlossing
     }),
-    [baseSeconds, enableHygienistFocus, extendEnabled, focusSurfaceModes, guideBpm, segments, toothDurationSeconds, transitionBufferSeconds]
+    [baseSeconds, enableHygienistFocus, extendEnabled, focusSurfaceModes, guideBpm, isFlossing, segments, toothDurationSeconds, transitionBufferSeconds]
   );
   const toothEntries = timeline.filter((entry) => entry.type === "tooth");
   const isPaused = brushingPhase === "paused";
@@ -882,7 +883,7 @@ function BrushingGuide({ timer, brushingPhase, values, bpmData, selectedBpm, isM
     if (activeEntry?.type === "transition") {
       if (activeEntry.pass === "extend") {
         const jawName = activeEntry.toJaw === "top" ? "Top" : "Bottom";
-        const surfaceName = activeEntry.toSurface === "front" ? "Outside" : "Inside";
+        const surfaceName = isFlossing ? "Contact" : activeEntry.toSurface === "front" ? "Outside" : "Inside";
         const toothNumber = activeEntry.toMapIndex + 1;
         onCueChange({
           kind: "transition",
@@ -1047,7 +1048,7 @@ function BrushingGuide({ timer, brushingPhase, values, bpmData, selectedBpm, isM
     return state;
   }
 
-  const countdownPreviewSegment = brushingPhase === "countdown" && sessionStartSegmentKey
+  const countdownPreviewSegment = !isFlossing && brushingPhase === "countdown" && sessionStartSegmentKey
     ? segments[0]
     : null;
   const countdownStepMs = countdownPreviewSegment ? rotatingStartCueMs : 1000;
@@ -1106,7 +1107,7 @@ function BrushingGuide({ timer, brushingPhase, values, bpmData, selectedBpm, isM
     };
   }, [activeEntry, bottomPoints, showExtendPositionCue, mapCenter.x, mapCenter.y, topPoints]);
   const extendCueLabel = isExtendMove
-    ? `${activeEntry.toJaw === "top" ? "Top" : "Bottom"} · ${activeEntry.toSurface === "front" ? "Outside" : "Inside"} · Tooth ${activeEntry.toMapIndex + 1}`
+    ? `${activeEntry.toJaw === "top" ? "Top" : "Bottom"} · ${isFlossing ? "Contact" : activeEntry.toSurface === "front" ? "Outside" : "Inside"} · Tooth ${activeEntry.toMapIndex + 1}`
     : "";
   const fallbackTip = tips[tipIndex] || tips[0] || "";
   const isPreStartBrushPhase = brushingPhase === "idle" || brushingPhase === "awaitingPlayback";
