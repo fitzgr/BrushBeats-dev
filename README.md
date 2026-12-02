@@ -217,3 +217,9 @@ retries. Run tests with `npm test --prefix backend`.
 
 **Do not enable this webhook on production Neon Auth without separately deploying
 and verifying an always-on production handler and its Resend configuration.**
+
+## License and community contributions
+
+Brush Beats project-owned software is source-available under [PolyForm Noncommercial License 1.0.0](LICENSE) (`PolyForm-Noncommercial-1.0.0`). This is not an OSI-approved open-source license. Personal noncommercial use, forks, modifications and self-hosting are welcome within the license terms. Commercial use outside those terms requires separate written permission from the project owner. The license includes permitted uses by certain institutions; consult the actual license for details.
+
+The official hosted service is available at https://brushbeats.ca. Access to that service is separate from the source-code license. Third-party dependencies, assets and content retain their own terms. See [NOTICE](NOTICE), [CONTRIBUTING.md](CONTRIBUTING.md), [CLA.md](CLA.md), and [TRADEMARK.md](TRADEMARK.md). For commercial licensing, contact the project owner privately through https://github.com/fitzgr.
