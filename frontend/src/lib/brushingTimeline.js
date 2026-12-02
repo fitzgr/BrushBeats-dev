@@ -121,6 +121,13 @@ export function buildSegments(topTeeth, bottomTeeth, startSegmentKey = null, opt
 export function buildFlossingSegments(segments) {
   const result = [];
   const seen = new Set();
+  const jawDirections = new Map();
+  for (const jaw of ["top", "bottom"]) {
+    const indices = segments.filter((segment) => segment.jaw === jaw)
+      .flatMap((segment) => segment.mapIndices);
+    const nextDistinct = indices.find((index) => index !== indices[0]);
+    jawDirections.set(jaw, nextDistinct === undefined || nextDistinct > indices[0] ? "ltr" : "rtl");
+  }
   for (const segment of segments) {
     for (const mapIndex of segment.mapIndices) {
       const toothKey = `${segment.jaw}:${mapIndex}`;
@@ -128,11 +135,14 @@ export function buildFlossingSegments(segments) {
       seen.add(toothKey);
       // On the upper arch the displayed contact halves are mirrored.
       // front/back remain the storage and focus-selector identifiers.
-      const firstSurface = segment.jaw === "top" ? "front" : "back";
+      const startsRight = jawDirections.get(segment.jaw) === "ltr";
+      const firstSurface = segment.jaw === "top"
+        ? (startsRight ? "front" : "back")
+        : (startsRight ? "back" : "front");
       for (const surface of [firstSurface, oppositeSurface(firstSurface)]) {
         result.push({
           key: `floss-${surface}-${segment.jaw}-${mapIndex}`,
-          label: `${surface === "front" ? "Right" : "Left"} contact ${segment.jaw}`,
+          label: `${surface === (segment.jaw === "top" ? "front" : "back") ? "Right" : "Left"} contact ${segment.jaw === "top" ? "Top" : "Bottom"}`,
           jaw: segment.jaw,
           surface,
           mapIndices: [mapIndex]
