@@ -2754,10 +2754,10 @@ function App() {
         <div className="brain-challenge-backdrop" role="presentation" onClick={() => setExtendInfoOpen(false)}>
           <section className="brain-challenge-modal" role="dialog" aria-modal="true" aria-labelledby="extend-info-title" onClick={(event) => event.stopPropagation()}>
             <button type="button" className="brain-challenge-close" aria-label="Close" onClick={() => setExtendInfoOpen(false)}>×</button>
-            <h3 id="extend-info-title">Extend: how brushing time changes</h3>
-            <p><strong>Standard (Extend off):</strong> Your entire brushing session fits the time you selected. Hygienist-highlighted surfaces get about 1.5× the attention, so other surfaces receive a little less time.</p>
+            <h3 id="extend-info-title">{isFlossing ? "Focus Areas: how flossing time changes" : "Extend: how brushing time changes"}</h3>
+            {isFlossing ? (<><p><strong>Standard (Extend off):</strong> Flossing stays within your selected session time. Selected focus sides receive extra attention within that time.</p><p><strong>Extend on:</strong> Floss all selected tooth sides during the standard pass, then revisit marked focus areas. The additional pass increases the total session time so you can wrap the floss around each tooth.</p><p>The Extend checkbox controls the extra pass; Focus Areas identifies the tooth sides receiving that attention.</p></>) : (<><p><strong>Standard (Extend off):</strong> Your entire brushing session fits the time you selected. Hygienist-highlighted surfaces get about 1.5× the attention, so other surfaces receive a little less time.</p>
             <p><strong>Extend on:</strong> First, every tooth surface gets an equal share of your selected brushing time. After the full-mouth pass, Brush Beats returns only to the highlighted surfaces and gives each the same brushing time again.</p>
-            <p>Extend adds that focused second pass <strong>after</strong> your selected time. A two- or three-second starting cue shows the nearest highlighted tooth on the finishing jaw first, when available; short brush-move pauses are added when highlighted surfaces are apart, with more time for top-to-bottom moves. Rotate starting tooth also changes the starting order of this pass.</p>
+            <p>Extend adds that focused second pass <strong>after</strong> your selected time. A two- or three-second starting cue shows the nearest highlighted tooth on the finishing jaw first, when available; short brush-move pauses are added when highlighted surfaces are apart, with more time for top-to-bottom moves. Rotate starting tooth also changes the starting order of this pass.</p></>)}
           </section>
         </div>
       )}
@@ -2935,6 +2935,7 @@ function App() {
               <BrushingGuide
                 key={`guide-embedded-${workflowStep}-${device.isMobile ? "mobile" : "desktop"}-${values.top}-${values.bottom}-${brushDurationSeconds}`}
                 bpmData={bpmData}
+                isFlossing={isFlossing}
                 timer={timer}
                 brushingPhase={brushingPhase}
                 values={values}
