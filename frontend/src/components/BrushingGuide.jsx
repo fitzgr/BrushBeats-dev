@@ -1113,7 +1113,7 @@ function BrushingGuide({ timer, brushingPhase, values, bpmData, selectedBpm, isM
   const centerTickerMessage = brushingPhase === "complete"
     ? completionMessage || t("brushing.guide.cleanShineLabel")
     : isPreStartBrushPhase
-      ? "Tap brush to start/stop. Hold to reset."
+      ? "Tap tooth to start/stop. Hold to reset."
       : isExtendMove ? (focusStartCue ? `Extend start · ${focusCueSeconds}s` : focusJawCue ? "Switch jaws · Move brush" : activeEntry.transitionCue === "extendSurface" ? "Flip brush · Inside / outside" : "Move brush") : isExtendPass ? "Extend · Extra Care" : activeTip || fallbackTip || primaryBrushActionLabel;
   const centerTickerDetail = isExtendMove ? extendCueLabel : "";
   const showCenterTicker = brushingPhase === "running" || brushingPhase === "paused";
