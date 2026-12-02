@@ -1319,7 +1319,9 @@ function BrushingGuide({ timer, brushingPhase, values, bpmData, selectedBpm, isM
           />
         )}
         {isFocusTooth && isFlossing && ["left", "right"].map((side) => {
-          const selected = focusSurfaceMode === "both" || (side === "left" ? focusSurfaceMode === "front" : focusSurfaceMode === "back");
+          const selected = focusSurfaceMode === "both" || (jaw === "top"
+            ? (side === "left" ? focusSurfaceMode === "back" : focusSurfaceMode === "front")
+            : (side === "left" ? focusSurfaceMode === "front" : focusSurfaceMode === "back"));
           return selected ? (
             <path
               key={side}
