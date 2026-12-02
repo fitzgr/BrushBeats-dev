@@ -4,7 +4,6 @@ import BPMCalculator from "./components/BPMCalculator";
 import SongList from "./components/SongList";
 import Player from "./components/Player";
 import BrushingGuide from "./components/BrushingGuide";
-import FlossingGuide from "./components/FlossingGuide";
 import HouseholdSetupPanel from "./components/HouseholdSetupPanel";
 import HouseholdOverviewPanel from "./components/HouseholdOverviewPanel";
 import HouseholdManagementPanel from "./components/HouseholdManagementPanel";
@@ -322,10 +321,13 @@ function App() {
   const [storageToggleRequest, setStorageToggleRequest] = useState(null);
   const [storageToggleNotice, setStorageToggleNotice] = useState("");
   const [workflowStep, setWorkflowStep] = useState("teeth");
+  const isFlossing = workflowStep === "floss";
+  const isGuideStep = isFlossing || workflowStep === "brush";
+  const sessionActivityRef = useRef("brush");
   const [flossFocusModes, setFlossFocusModes] = useState(() => {
     if (typeof window === "undefined" || getStorageConsentStatus() !== "granted") return {};
     try {
-      const saved = JSON.parse(window.localStorage.getItem("brushbeats_floss_focus_v1") || "{}");
+      const saved = JSON.parse(window.localStorage.getItem("brushbeats_floss_brushing_template_focus_v2") || "{}");
       return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
     } catch {
       return {};
@@ -334,7 +336,7 @@ function App() {
   useEffect(() => {
     if (storageConsent !== "granted") return;
     try {
-      window.localStorage.setItem("brushbeats_floss_focus_v1", JSON.stringify(flossFocusModes));
+      window.localStorage.setItem("brushbeats_floss_brushing_template_focus_v2", JSON.stringify(flossFocusModes));
     } catch {
       // Keep the in-memory selections if browser storage is unavailable.
     }
@@ -420,11 +422,15 @@ function App() {
     [detectedBrusherProfile.label, effectiveAgeEstimate, t]
   );
   const selectedBrushBpm = Number(selectedSong?.bpm || bpmData?.searchBpm || 120);
+  // The flossing prototype uses the existing brushing surfaces and timeline.
+  // Keep selections separate until the floss-specific surfaces are designed.
+  const activeGuideFocusModes = isFlossing ? flossFocusModes : hygienistFocusModes;
+  const enableGuideFocus = isFlossing || enableHygienistFocusExperience;
   const sessionTotalSeconds = useMemo(() => {
     const baseSeconds = Number(bpmData?.totalBrushingSeconds || brushDurationSeconds);
-    if (!extendEnabled || !enableHygienistFocusExperience) return baseSeconds;
+    if (!extendEnabled || !enableGuideFocus) return baseSeconds;
 
-    const focusModes = buildFocusSurfaceModeMapFromSelector(hygienistFocusModes);
+    const focusModes = buildFocusSurfaceModeMapFromSelector(activeGuideFocusModes);
     if (!focusModes.size) return baseSeconds;
 
     const segments = buildSegments(values.top, values.bottom, sessionStartSegmentKey, {
@@ -441,7 +447,7 @@ function App() {
       extendEnabled: true
     });
     return Math.max(baseSeconds, timeline.at(-1)?.endsAt || baseSeconds);
-  }, [bpmData, brushDurationSeconds, brushType, brushingHand, enableHygienistFocusExperience, extendEnabled, hygienistFocusModes, selectedBrushBpm, sessionBrushingHand, sessionStartSegmentKey, values.bottom, values.top]);
+  }, [bpmData, brushDurationSeconds, brushType, brushingHand, enableGuideFocus, extendEnabled, activeGuideFocusModes, selectedBrushBpm, sessionBrushingHand, sessionStartSegmentKey, values.bottom, values.top]);
   const supportedLanguageOptions = useMemo(
     () => [
       { value: "en", label: t("settings.supportedLanguage.options.english") },
@@ -465,6 +471,7 @@ function App() {
 
   useEffect(() => {
     setHygienistFocusModes((currentModes) => buildHygienistFocusModeMap(values.top, values.bottom, currentModes));
+    setFlossFocusModes((currentModes) => buildHygienistFocusModeMap(values.top, values.bottom, currentModes));
   }, [values.bottom, values.top]);
 
   // Remove persisted preferences for the discontinued water-floss coaching feature.
@@ -1103,7 +1110,7 @@ function App() {
   }, [lastSession, storageConsent]);
 
   useEffect(() => {
-    if (brushingPhase !== "complete" || storageConsent !== "granted" || !dbStatus.ready || !activeHouseholdUser?.userId || !householdProfile?.householdId) {
+    if (sessionActivityRef.current === "floss" || brushingPhase !== "complete" || storageConsent !== "granted" || !dbStatus.ready || !activeHouseholdUser?.userId || !householdProfile?.householdId) {
       return;
     }
 
@@ -1188,6 +1195,12 @@ function App() {
   async function handleDeclineStorage() {
     const nextStatus = setStorageConsent(false);
     setStorageConsentState(nextStatus);
+    try {
+      window.localStorage.removeItem("brushbeats_floss_brushing_template_focus_v2");
+      window.localStorage.removeItem("brushbeats_floss_focus_v1");
+    } catch {
+      // Browser storage may be unavailable.
+    }
     clearStoredPreferences();
     clearLastSession();
     clearFavoriteSongs();
@@ -1982,7 +1995,7 @@ function App() {
     });
 
     if (remaining <= 0) {
-      trackEvent("brushing_completed");
+      trackEvent(sessionActivityRef.current === "floss" ? "flossing_completed" : "brushing_completed");
       setBrushingPhase("complete");
     }
   }, [timer.running, brushingPhase, brushingMusicElapsedSeconds, sessionTotalSeconds]);
@@ -2118,14 +2131,14 @@ function App() {
   }
 
   useEffect(() => {
-    if (workflowStep !== "brush" || !selectedSong) {
+    if (!isGuideStep || !selectedSong) {
       return;
     }
 
     window.requestAnimationFrame(() => {
       brushMapSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
-  }, [selectedSong, workflowStep]);
+  }, [selectedSong, workflowStep, isGuideStep]);
 
   async function handleSelectSongWithOptions(song, options = { autoplay: false, source: "generated" }) {
     const lookupId = latestVideoLookupRef.current + 1;
@@ -2168,9 +2181,8 @@ function App() {
         youtubeQueryMode: "direct-title-artist"
       }));
 
-      // Ensure we're on step 3 (already set in handleSelectSong, but guard for direct calls).
-      setAppView("brush");
-      setWorkflowStep("brush");
+      // The caller already selected a guide tab. Do not override a tab
+      // the user chose while this asynchronous lookup was in flight.
 
       if (options.autoplay && video?.embedUrl) {
         setAutoplayToken((prev) => prev + 1);
@@ -2220,6 +2232,7 @@ function App() {
         setBrushingPhase("running");
       }
     } else {
+      sessionActivityRef.current = isFlossing ? "floss" : "brush";
       prepareNextSessionStartSegment();
       if (brainChallengeEnabled) {
         const challengeHand = brainChallengeNextHand === "left" ? "left" : "right";
@@ -2260,7 +2273,7 @@ function App() {
       trackEvent("song_auto_queued", { title: queuedSong.title, artist: queuedSong.artist, trigger: "start_brushing" });
     }
 
-    if (storageConsent === "granted" && selectedSong?.title && selectedSong?.artist) {
+    if (sessionActivityRef.current !== "floss" && storageConsent === "granted" && selectedSong?.title && selectedSong?.artist) {
       const sessionToSave = {
         song: {
           title: selectedSong.title,
@@ -2311,7 +2324,7 @@ function App() {
       setLastSession(sessionToSave);
     }
 
-    trackEvent("brushing_started", { song_title: selectedSong?.title, song_artist: selectedSong?.artist, duration_seconds: Math.ceil(totalSeconds), extend_enabled: extendEnabled });
+    trackEvent(sessionActivityRef.current === "floss" ? "flossing_started" : "brushing_started", { song_title: selectedSong?.title, song_artist: selectedSong?.artist, duration_seconds: Math.ceil(totalSeconds), extend_enabled: extendEnabled });
     const toothSelection = toothSelectionEvent(Number(values.top), Number(values.bottom));
     if (toothSelection) trackEvent(toothSelection);
     setError("");
@@ -2369,6 +2382,27 @@ function App() {
     if (!needsSongRestart || !resetBrushOnly) {
       setError("");
     }
+  }
+
+  function navigateWorkflowStep(nextStep) {
+    if (nextStep === workflowStep) return;
+    // Switching away from a guide stops the shared prototype session so a
+    // flossing run cannot carry over into brushing or vice versa.
+    if (isGuideStep && brushingPhase !== "idle") {
+      issuePlayerCommand("pause");
+      setBrushingMusicElapsedSeconds(0);
+      setCountdownRemainingMs(0);
+      countdownDeadlineRef.current = null;
+      playOnCountdownEndRef.current = false;
+      setSessionStartSegmentKey(null);
+      setSessionBrushingHand(null);
+      setTimer({ running: false, remaining: sessionTotalSeconds });
+      setBrushingPhase("idle");
+      setCompletionMessage("");
+      queuedSongRef.current = null;
+      setQueuedSongPreview(null);
+    }
+    setWorkflowStep(nextStep);
   }
 
   function handlePrimaryBrushAction() {
@@ -2567,22 +2601,22 @@ function App() {
           <button
             type="button"
             className={`workflow-tab${workflowStep === "teeth" ? " active" : ""}`}
-            onClick={() => setWorkflowStep("teeth")}
+            onClick={() => navigateWorkflowStep("teeth")}
           >
             {t("app.workflow.teeth")}
           </button>
           <button
             type="button"
             className={`workflow-tab${workflowStep === "music" ? " active" : ""}`}
-            onClick={() => setWorkflowStep("music")}
+            onClick={() => navigateWorkflowStep("music")}
           >
             {t("app.workflow.music")}
           </button>
-          <button type="button" className={`workflow-tab${workflowStep === "floss" ? " active" : ""}`} onClick={() => setWorkflowStep("floss")}>Flossing</button>
+          <button type="button" className={`workflow-tab${workflowStep === "floss" ? " active" : ""}`} onClick={() => navigateWorkflowStep("floss")}>Flossing</button>
           <button
             type="button"
             className={`workflow-tab${workflowStep === "brush" ? " active" : ""}`}
-            onClick={() => setWorkflowStep("brush")}
+            onClick={() => navigateWorkflowStep("brush")}
           >
             {t("app.workflow.brush")}
           </button>
@@ -2821,11 +2855,7 @@ function App() {
         </section>
       )}
 
-      {workflowStep === "floss" && (
-        <FlossingGuide topTeeth={values.top} bottomTeeth={values.bottom} modes={flossFocusModes} onModesChange={setFlossFocusModes} onContinue={() => setWorkflowStep("brush")} />
-      )}
-
-      {workflowStep === "brush" && (
+      {isGuideStep && (
         <section ref={brushMapSectionRef} className={`layout-grid ${device.isMobile ? "mobile-mode" : "desktop-mode desktop-brush-layout"}`}>
           <section className={`card brush-actions-card ${device.isMobile ? "" : "desktop-step-card"}`.trim()}>
             <h2>{t("brushing.controlsTitle")}</h2>
@@ -2862,8 +2892,8 @@ function App() {
             loading={loading.player}
             brushingPhase={brushingPhase}
             isMobile={device.isMobile}
-            compactMobileFrame={device.isMobile && workflowStep === "brush"}
-            showRestoredSessionBadge={device.isMobile && autoRestoredBrushView}
+            compactMobileFrame={device.isMobile && isGuideStep}
+            showRestoredSessionBadge={!isFlossing && device.isMobile && autoRestoredBrushView}
             autoplayToken={autoplayToken}
             playbackCommand={playerCommand}
             onPlaybackTick={handlePlaybackTick}
@@ -2903,7 +2933,7 @@ function App() {
                 </div>
               )}
               <BrushingGuide
-                key={`guide-embedded-${device.isMobile ? "mobile" : "desktop"}-${values.top}-${values.bottom}-${brushDurationSeconds}`}
+                key={`guide-embedded-${workflowStep}-${device.isMobile ? "mobile" : "desktop"}-${values.top}-${values.bottom}-${brushDurationSeconds}`}
                 bpmData={bpmData}
                 timer={timer}
                 brushingPhase={brushingPhase}
@@ -2937,9 +2967,9 @@ function App() {
                 onBrainChallengeInfoClick={() => setBrainChallengeInfoOpen(true)}
                 ageUiProfile={ageUiProfile}
                 embedded
-                enableHygienistFocus={enableHygienistFocusExperience}
-                hygienistFocusModes={hygienistFocusModes}
-                onHygienistFocusModesChange={handleHygienistFocusModesChange}
+                enableHygienistFocus={enableGuideFocus}
+                hygienistFocusModes={activeGuideFocusModes}
+                onHygienistFocusModesChange={isFlossing ? setFlossFocusModes : handleHygienistFocusModesChange}
               />
               {device.isMobile && brushingPhase === "complete" && (
                 <section className="success-banner brush-success-banner" aria-live="polite">
