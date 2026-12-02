@@ -1285,6 +1285,12 @@ function BrushingGuide({ timer, brushingPhase, values, bpmData, selectedBpm, isM
           </clipPath>
           {isFlossing && (
             <>
+              <clipPath id={`${toothId}-left-half`}>
+                <rect x="-30" y="-36" width="30" height="76" />
+              </clipPath>
+              <clipPath id={`${toothId}-right-half`}>
+                <rect x="0" y="-36" width="30" height="76" />
+              </clipPath>
               <clipPath id={`${toothId}-left-contact`}>
                 <rect x="-30" y="-30" width="21" height="67" />
               </clipPath>
@@ -1332,38 +1338,46 @@ function BrushingGuide({ timer, brushingPhase, values, bpmData, selectedBpm, isM
             />
           ) : null;
         })}
-        <path
-          className={`tooth-face back-face${state.backDone ? " clean" : ""}${state.backExtendPending ? " extend-pending" : ""}${!isFlossing && activeSurface === "back" ? " active-surface" : ""}${countdownHighlightsTooth || countdownSurface === "back" ? " countdown-highlight" : ""}${countdownFlashClass}`}
-          d={toothShape.path}
-          clipPath={`url(#${toothId}-back-surface)`}
-        />
-        <path
-          className={`tooth-face front-face${state.frontDone ? " clean" : ""}${state.frontExtendPending ? " extend-pending" : ""}${!isFlossing && activeSurface === "front" ? " active-surface" : ""}${countdownHighlightsTooth || countdownSurface === "front" ? " countdown-highlight" : ""}${countdownFlashClass}`}
-          d={toothShape.path}
-          clipPath={`url(#${toothId}-front-surface)`}
-        />
-        {isFlossing && isActiveTooth && activeSurface && (() => {
-          // Flossing reuses the two-pass timeline, but the active visual is a
-          // contact edge, never the brushing inside/outside face.
-          const activeContactSide = jaw === "top"
-            ? (activeSurface === "front" ? "right" : "left")
-            : (activeSurface === "front" ? "left" : "right");
+        {!isFlossing && (
+          <>
+            <path
+              className={`tooth-face back-face${state.backDone ? " clean" : ""}${state.backExtendPending ? " extend-pending" : ""}${activeSurface === "back" ? " active-surface" : ""}${countdownHighlightsTooth || countdownSurface === "back" ? " countdown-highlight" : ""}${countdownFlashClass}`}
+              d={toothShape.path}
+              clipPath={`url(#${toothId}-back-surface)`}
+            />
+            <path
+              className={`tooth-face front-face${state.frontDone ? " clean" : ""}${state.frontExtendPending ? " extend-pending" : ""}${activeSurface === "front" ? " active-surface" : ""}${countdownHighlightsTooth || countdownSurface === "front" ? " countdown-highlight" : ""}${countdownFlashClass}`}
+              d={toothShape.path}
+              clipPath={`url(#${toothId}-front-surface)`}
+            />
+          </>
+        )}
+        {isFlossing && ["left", "right"].map((side) => {
+          // The flossing timeline's front/back passes represent the left/right
+          // contacts. Keep the established mirrored orientation for the top jaw.
+          const surface = jaw === "top"
+            ? (side === "left" ? "back" : "front")
+            : (side === "left" ? "front" : "back");
+          const done = surface === "front" ? state.frontDone : state.backDone;
+          const extendPending = surface === "front" ? state.frontExtendPending : state.backExtendPending;
+          const active = isActiveTooth && activeSurface === surface;
           return (
             <path
-              className={`tooth-face active-surface floss-active-contact floss-active-${activeContactSide}`}
+              key={`floss-half-${side}`}
+              className={`tooth-face floss-tooth-half floss-${side}-half${done ? " clean" : ""}${extendPending ? " extend-pending" : ""}${active ? " active-surface floss-active-contact" : ""}${countdownHighlightsTooth || countdownSurface === surface ? " countdown-highlight" : ""}${countdownFlashClass}`}
               d={toothShape.path}
-              clipPath={`url(#${toothId}-${activeContactSide}-contact)`}
+              clipPath={`url(#${toothId}-${side}-half)`}
             />
           );
-        })()}
-        {isFocusTooth && state.backDone && doesModeCoverSurface(focusSurfaceMode, "back") && (
+        })}
+        {!isFlossing && isFocusTooth && state.backDone && doesModeCoverSurface(focusSurfaceMode, "back") && (
           <path
             className="tooth-focus-complete-marker back-focus-marker"
             d={toothShape.path}
             clipPath={`url(#${toothId}-back-surface)`}
           />
         )}
-        {isFocusTooth && state.frontDone && doesModeCoverSurface(focusSurfaceMode, "front") && (
+        {!isFlossing && isFocusTooth && state.frontDone && doesModeCoverSurface(focusSurfaceMode, "front") && (
           <path
             className="tooth-focus-complete-marker front-focus-marker"
             d={toothShape.path}
