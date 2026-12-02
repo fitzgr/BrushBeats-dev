@@ -1286,7 +1286,7 @@ function BrushingGuide({ timer, brushingPhase, values, bpmData, selectedBpm, isM
           {isFlossing && (
             <>
               <clipPath id={`${toothId}-left-contact`}>
-                <rect x="-30" y="-30" width="39" height="67" />
+                <rect x="-30" y="-30" width="21" height="67" />
               </clipPath>
               <clipPath id={`${toothId}-right-contact`}>
                 <rect x="9" y="-30" width="21" height="67" />
