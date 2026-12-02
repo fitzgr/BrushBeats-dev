@@ -1268,7 +1268,7 @@ function BrushingGuide({ timer, brushingPhase, values, bpmData, selectedBpm, isM
         className={`tooth-svg ${meta?.type || "molar"}${isActiveTooth ? " active-tooth" : ""}${isFocusTooth ? " focus-tooth focus-mode-" + focusSurfaceMode : ""}`}
         role={canEditFocus ? "button" : undefined}
         tabIndex={canEditFocus ? 0 : undefined}
-        aria-label={canEditFocus ? `${toothLabel}, focus ${getHygienistModeLabel(focusSurfaceMode) || "none"}` : undefined}
+        aria-label={canEditFocus ? `${toothLabel}, focus ${isFlossing ? ({ none: "None", front: "Left Side", back: "Right Side", both: "Both" }[focusSurfaceMode]) : getHygienistModeLabel(focusSurfaceMode) || "none"}` : undefined}
         onClick={canEditFocus ? () => {
           setFocusEditorTooth({ jaw, mapIndex, label: toothLabel });
           setPendingFocusMode(focusSurfaceMode);
@@ -1283,16 +1283,26 @@ function BrushingGuide({ timer, brushingPhase, values, bpmData, selectedBpm, isM
           <clipPath id={`${toothId}-front-surface`}>
             <rect x="-30" y="-1" width="60" height="38" />
           </clipPath>
+          {isFlossing && (
+            <>
+              <clipPath id={`${toothId}-left-contact`}>
+                <rect x="-30" y="-30" width="39" height="67" />
+              </clipPath>
+              <clipPath id={`${toothId}-right-contact`}>
+                <rect x="9" y="-30" width="21" height="67" />
+              </clipPath>
+            </>
+          )}
         </defs>
         <path className="tooth-body-base" d={toothShape.path} fill="url(#toothFill)" filter="url(#softShadow)" />
-        {isFocusTooth && focusSurfaceMode === "both" && (
+        {isFocusTooth && !isFlossing && focusSurfaceMode === "both" && (
           <path
             className={`tooth-focus-overlay tooth-focus-overlay-both${isActiveTooth ? " active-focus-overlay" : ""}`}
             d={toothShape.path}
             fill={HYGIENIST_FOCUS_COLOR}
           />
         )}
-        {isFocusTooth && focusSurfaceMode === "front" && (
+        {isFocusTooth && !isFlossing && focusSurfaceMode === "front" && (
           <path
             className={`tooth-focus-overlay tooth-focus-overlay-front${isActiveTooth ? " active-focus-overlay" : ""}`}
             d={toothShape.path}
@@ -1300,7 +1310,7 @@ function BrushingGuide({ timer, brushingPhase, values, bpmData, selectedBpm, isM
             fill={HYGIENIST_FOCUS_COLOR}
           />
         )}
-        {isFocusTooth && focusSurfaceMode === "back" && (
+        {isFocusTooth && !isFlossing && focusSurfaceMode === "back" && (
           <path
             className={`tooth-focus-overlay tooth-focus-overlay-back${isActiveTooth ? " active-focus-overlay" : ""}`}
             d={toothShape.path}
@@ -1308,6 +1318,18 @@ function BrushingGuide({ timer, brushingPhase, values, bpmData, selectedBpm, isM
             fill={HYGIENIST_FOCUS_COLOR}
           />
         )}
+        {isFocusTooth && isFlossing && ["left", "right"].map((side) => {
+          const selected = focusSurfaceMode === "both" || (side === "left" ? focusSurfaceMode === "front" : focusSurfaceMode === "back");
+          return selected ? (
+            <path
+              key={side}
+              className={`tooth-focus-overlay tooth-focus-overlay-${side}${isActiveTooth ? " active-focus-overlay" : ""}`}
+              d={toothShape.path}
+              clipPath={`url(#${toothId}-${side}-contact)`}
+              fill={HYGIENIST_FOCUS_COLOR}
+            />
+          ) : null;
+        })}
         <path
           className={`tooth-face back-face${state.backDone ? " clean" : ""}${state.backExtendPending ? " extend-pending" : ""}${activeSurface === "back" ? " active-surface" : ""}${countdownHighlightsTooth || countdownSurface === "back" ? " countdown-highlight" : ""}${countdownFlashClass}`}
           d={toothShape.path}
