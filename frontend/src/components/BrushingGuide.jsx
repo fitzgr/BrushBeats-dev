@@ -1485,11 +1485,17 @@ function BrushingGuide({ timer, brushingPhase, values, bpmData, selectedBpm, isM
           lowPerformanceMode={lowPerformanceCelebrationMode}
         />
         <div
-          className={`map-hand-orientation-layer ${mapBrushDirectionClass}${brushIndicatorJawClass ? ` ${brushIndicatorJawClass}` : ""}${!brushFacingDirection ? " neutral-orientation" : ""}${brushingPhase === "countdown" ? " countdown" : ""}${activeEntry?.type === "transition" ? " transition" : ""}${transitionMotionClass ? ` ${transitionMotionClass}` : ""}${brushingPhase === "complete" ? " complete" : ""}`}
+          className={`map-hand-orientation-layer${isFlossing ? " floss-control-layer" : ""} ${mapBrushDirectionClass}${brushIndicatorJawClass ? ` ${brushIndicatorJawClass}` : ""}${!brushFacingDirection ? " neutral-orientation" : ""}${brushingPhase === "countdown" ? " countdown" : ""}${activeEntry?.type === "transition" ? " transition" : ""}${transitionMotionClass ? ` ${transitionMotionClass}` : ""}${brushingPhase === "complete" ? " complete" : ""}`}
           aria-hidden="true"
         >
             <div className="brush-hand-orientation-visual" aria-hidden="true">
               {!isFlossing && <span className="brush-hand-orientation-hand" />}
+              {isFlossing ? (
+                <svg viewBox="0 0 100 100" width="90" height="90" role="img" aria-label="Floss curved around a tooth" style={{position:"absolute",left:"50%",top:"50%",transform:"translate(-50%,-50%)",pointerEvents:"none",opacity:0.95}}>
+                  <path d="M29 18 Q17 13 18 38 L25 76 Q29 89 39 75 L50 57 L61 75 Q71 89 75 76 L82 38 Q83 13 71 18 Q61 22 50 19 Q39 22 29 18Z" fill="#f5fcff" stroke="#65c8df" strokeWidth="3"/>
+                  <path d="M10 33 Q50 9 90 33 M15 41 Q49 20 79 39 Q90 49 78 60" fill="none" stroke="#16b6c6" strokeWidth="4" strokeLinecap="round"/>
+                </svg>
+              ) : (<><span className="brush-hand-orientation-neck" /><span className="brush-hand-orientation-head"><span className="brush-hand-orientation-bristles" /></span></>)}
               <button
                 type="button"
                 className="brush-hand-orientation-handle map-hand-orientation-trigger"
@@ -1502,12 +1508,6 @@ function BrushingGuide({ timer, brushingPhase, values, bpmData, selectedBpm, isM
               >
                 <span className="map-brush-action-glyph" aria-hidden="true">{brushActionGlyph}</span>
               </button>
-              {isFlossing ? (
-                <svg viewBox="0 0 100 100" width="90" height="90" role="img" aria-label="Floss curved around a tooth" style={{position:"absolute",left:"50%",top:"50%",transform:"translate(-50%,-50%)",pointerEvents:"none",opacity:0.8}}>
-                  <path d="M29 18 Q17 13 18 38 L25 76 Q29 89 39 75 L50 57 L61 75 Q71 89 75 76 L82 38 Q83 13 71 18 Q61 22 50 19 Q39 22 29 18Z" fill="#f5fcff" stroke="#65c8df" strokeWidth="3"/>
-                  <path d="M10 33 Q50 9 90 33 M15 41 Q49 20 79 39 Q90 49 78 60" fill="none" stroke="#16b6c6" strokeWidth="4" strokeLinecap="round"/>
-                </svg>
-              ) : (<><span className="brush-hand-orientation-neck" /><span className="brush-hand-orientation-head"><span className="brush-hand-orientation-bristles" /></span></>)}
             </div>
         </div>
         {brushingPhase === "countdown" && showStartingHandCue && (
