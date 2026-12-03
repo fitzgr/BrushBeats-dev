@@ -15,6 +15,7 @@ function BPMCalculator({
   values,
   onChange,
   onContinueToMusic,
+  routineReminderSettings,
   bpmData,
   brushDurationSeconds,
   flossSecondsPerEdge = 3,
@@ -256,6 +257,8 @@ function BPMCalculator({
             })
           : t("settings.headlineEmpty")}
       </p>
+
+      {routineReminderSettings}
 
       <div className="next-step-card">
         <strong>{t("settings.nextStepTitle")}</strong>

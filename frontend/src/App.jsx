@@ -4,6 +4,8 @@ import BPMCalculator from "./components/BPMCalculator";
 import SongList from "./components/SongList";
 import Player from "./components/Player";
 import BrushingGuide from "./components/BrushingGuide";
+import RoutineReminderSettings from "./components/RoutineReminderSettings";
+import { getRoutineReminderMessage, normalizeRoutineReminder } from "./lib/routineReminder";
 import HouseholdSetupPanel from "./components/HouseholdSetupPanel";
 import HouseholdOverviewPanel from "./components/HouseholdOverviewPanel";
 import HouseholdManagementPanel from "./components/HouseholdManagementPanel";
@@ -369,6 +371,36 @@ function App() {
   const [favoriteSongs, setFavoriteSongs] = useState([]);
   const [householdProfile, setHouseholdProfile] = useState(null);
   const [activeHouseholdUser, setActiveHouseholdUser] = useState(null);
+  const reminderStorageKey = `brushbeats:routine-reminder:v1:${import.meta.env.BASE_URL}`;
+  const reminderProfileKey = activeHouseholdUser?.userId ? `profile:${activeHouseholdUser.userId}` : "guest";
+  const [routineReminders, setRoutineReminders] = useState(() => {
+    if (storageConsent !== "granted") return {};
+    try {
+      const stored = JSON.parse(window.localStorage.getItem(reminderStorageKey) || "{}");
+      return stored && typeof stored === "object" && !Array.isArray(stored) ? stored : {};
+    } catch {
+      return {};
+    }
+  });
+  const [reminderSettingsOpen, setReminderSettingsOpen] = useState(false);
+  const [completedReminder, setCompletedReminder] = useState(null);
+  const routineReminder = routineReminders[reminderProfileKey];
+
+  function changeRoutineReminder(update) {
+    setRoutineReminders((current) => ({
+      ...current,
+      [reminderProfileKey]: normalizeRoutineReminder({ ...current[reminderProfileKey], ...update })
+    }));
+  }
+
+  useEffect(() => {
+    if (storageConsent !== "granted") return;
+    try {
+      if (Object.keys(routineReminders).length) window.localStorage.setItem(reminderStorageKey, JSON.stringify(routineReminders));
+    } catch {
+      // The settings still work for this page visit.
+    }
+  }, [routineReminders, reminderStorageKey, storageConsent]);
   const [householdOverview, setHouseholdOverview] = useState(null);
   const [householdManagement, setHouseholdManagement] = useState(null);
   const [householdManagementSaving, setHouseholdManagementSaving] = useState(false);
@@ -1212,6 +1244,13 @@ function App() {
   async function handleDeclineStorage() {
     const nextStatus = setStorageConsent(false);
     setStorageConsentState(nextStatus);
+    setRoutineReminders({});
+    setCompletedReminder(null);
+    try {
+      window.localStorage.removeItem(reminderStorageKey);
+    } catch {
+      // Browser storage may be unavailable.
+    }
     try {
       window.localStorage.removeItem("brushbeats_floss_brushing_template_focus_v2");
       window.localStorage.removeItem("brushbeats_floss_focus_v1");
@@ -2012,10 +2051,15 @@ function App() {
     });
 
     if (remaining <= 0) {
-      trackEvent(sessionActivityRef.current === "floss" ? "flossing_completed" : "brushing_completed");
+      const activity = sessionActivityRef.current;
+      setCompletedReminder({
+        profileKey: reminderProfileKey,
+        message: getRoutineReminderMessage(routineReminder, activity, new Date())
+      });
+      trackEvent(activity === "floss" ? "flossing_completed" : "brushing_completed");
       setBrushingPhase("complete");
     }
-  }, [timer.running, brushingPhase, brushingMusicElapsedSeconds, sessionTotalSeconds]);
+  }, [timer.running, brushingPhase, brushingMusicElapsedSeconds, sessionTotalSeconds, reminderProfileKey, routineReminder]);
 
   function issuePlayerCommand(type) {
     setPlayerCommand((previous) => ({ type, nonce: previous.nonce + 1 }));
@@ -2250,6 +2294,7 @@ function App() {
       }
     } else {
       sessionActivityRef.current = isFlossing ? "floss" : "brush";
+      setCompletedReminder(null);
       prepareNextSessionStartSegment();
       if (brainChallengeEnabled) {
         const challengeHand = brainChallengeNextHand === "left" ? "left" : "right";
@@ -2410,6 +2455,7 @@ function App() {
 
   function navigateWorkflowStep(nextStep) {
     if (nextStep === workflowStep) return;
+    setReminderSettingsOpen(false);
     // Switching away from a guide stops the shared prototype session so a
     // flossing run cannot carry over into brushing or vice versa.
     if (isGuideStep && brushingPhase !== "idle") {
@@ -2427,6 +2473,26 @@ function App() {
       setQueuedSongPreview(null);
     }
     setWorkflowStep(nextStep);
+  }
+
+  function openRoutineReminderSettings() {
+    navigateWorkflowStep("teeth");
+    setReminderSettingsOpen(true);
+  }
+
+  function renderRoutineReminder() {
+    if (isFlossing) return null;
+    const message = completedReminder?.profileKey === reminderProfileKey ? completedReminder.message : "";
+    return (
+      <>
+        {message && <p className="routine-reminder-message"><strong>{message}</strong></p>}
+        <button type="button" className="action-btn secondary" onClick={openRoutineReminderSettings}>
+          {routineReminder?.enabled
+            ? t("settings.routineReminder.edit", { defaultValue: "Edit reminder" })
+            : t("settings.routineReminder.setup", { defaultValue: "Set a reminder" })}
+        </button>
+      </>
+    );
   }
 
   function handlePrimaryBrushAction() {
@@ -2820,6 +2886,14 @@ function App() {
             values={values}
             onChange={updateValue}
             onContinueToMusic={() => setWorkflowStep("music")}
+            routineReminderSettings={
+              <RoutineReminderSettings
+                settings={normalizeRoutineReminder(routineReminder)}
+                onChange={changeRoutineReminder}
+                startOpen={reminderSettingsOpen}
+                storageEnabled={storageConsent === "granted"}
+              />
+            }
             bpmData={bpmData}
             brushDurationSeconds={brushDurationSeconds}
             flossSecondsPerEdge={flossSecondsPerEdge}
@@ -2910,6 +2984,7 @@ function App() {
                   <section className="success-banner brush-success-banner" aria-live="polite">
                     <span className="sparkle-stars" aria-hidden="true">✦ ✧ ✦</span>
                     <p>{completionBannerMessage}</p>
+                    {renderRoutineReminder()}
                   </section>
                 )}
                 <p className="timer-note">{t("brushing.timerNote")}</p>
@@ -3008,6 +3083,7 @@ function App() {
                 <section className="success-banner brush-success-banner" aria-live="polite">
                   <span className="sparkle-stars" aria-hidden="true">✦ ✧ ✦</span>
                   <p>{completionBannerMessage}</p>
+                  {renderRoutineReminder()}
                 </section>
               )}
             </>
