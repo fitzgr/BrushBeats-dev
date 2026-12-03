@@ -20,6 +20,8 @@ function Player({
   const { t } = useTranslation();
   const hostRef = useRef(null);
   const playerRef = useRef(null);
+  const brushingPhaseRef = useRef(brushingPhase);
+  brushingPhaseRef.current = brushingPhase;
   const tickTimerRef = useRef(null);
   const pendingCommandRef = useRef(null);
   const onPlaybackTickRef = useRef(onPlaybackTick);
@@ -188,6 +190,13 @@ function Player({
           if (event.data === window.YT?.PlayerState?.ENDED) {
             stopTickTimer();
             onSongEndedRef.current?.();
+            // Loop only while an active brushing or flossing session is running.
+            // A paused, stopped, or completed session must not restart playback.
+            if (brushingPhaseRef.current === "running") {
+              playerRef.current?.seekTo?.(0, true);
+              playerRef.current?.playVideo?.();
+              onPlaybackTickRef.current?.(0);
+            }
           }
         }
       }
