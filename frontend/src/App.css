@@ -6797,3 +6797,8 @@ select {
   vector-effect: non-scaling-stroke;
   pointer-events: none;
 }
+
+/* Flossing: place the playback action on the tooth, not on an orange brush handle. */
+.map-hand-orientation-layer.floss-control-layer .brush-hand-orientation-visual { position: relative; width: 90px; height: 90px; }
+.map-hand-orientation-layer.floss-control-layer .brush-hand-orientation-handle { position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%); width: 42px; min-height: 42px; height: 42px; padding: 0; border-radius: 50%; background: rgba(255,255,255,.92); border: 2px solid #168ca3; box-shadow: 0 2px 8px rgba(12,65,85,.24); z-index: 2; }
+.map-hand-orientation-layer.floss-control-layer .map-brush-action-glyph { color: #126d82; text-shadow: none; }
