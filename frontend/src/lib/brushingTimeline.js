@@ -133,40 +133,45 @@ export function buildSegments(topTeeth, bottomTeeth, startSegmentKey = null, opt
   return orderedSegments;
 }
 
-// Floss one contact and then the other before moving to the next tooth.
-// Preserve the chosen starting jaw and direction from the brushing route.
+// Floss both contacts of each tooth, then snake around the mouth:
+// keep the starting jaw and direction, and flip to the other jaw on
+// the same side of the mouth rather than jumping across the arch.
 export function buildFlossingSegments(segments) {
   const result = [];
-  const seen = new Set();
-  const jawDirections = new Map();
-  for (const jaw of ["top", "bottom"]) {
-    const indices = segments.filter((segment) => segment.jaw === jaw)
-      .flatMap((segment) => segment.mapIndices);
-    const nextDistinct = indices.find((index) => index !== indices[0]);
-    jawDirections.set(jaw, nextDistinct === undefined || nextDistinct > indices[0] ? "ltr" : "rtl");
-  }
+  const jawIndices = new Map();
   for (const segment of segments) {
+    if (!jawIndices.has(segment.jaw)) jawIndices.set(segment.jaw, new Set());
     for (const mapIndex of segment.mapIndices) {
-      const toothKey = `${segment.jaw}:${mapIndex}`;
-      if (seen.has(toothKey)) continue;
-      seen.add(toothKey);
-      // On the upper arch the displayed contact halves are mirrored.
-      // front/back remain the storage and focus-selector identifiers.
-      const startsRight = jawDirections.get(segment.jaw) === "ltr";
-      const firstSurface = segment.jaw === "top"
-        ? (startsRight ? "front" : "back")
-        : (startsRight ? "back" : "front");
+      jawIndices.get(segment.jaw).add(mapIndex);
+    }
+  }
+  const arches = Array.from(jawIndices, ([jaw, indices]) => [jaw, [...indices]])
+    .filter(([, indices]) => indices.length);
+  const firstDirectionalArch = arches.find(([, indices]) => indices.length > 1);
+  const startsLeft = firstDirectionalArch
+    ? firstDirectionalArch[1][1] > firstDirectionalArch[1][0]
+    : !segments[0]?.key.endsWith("-right");
+
+  arches.forEach(([jaw, indices], archIndex) => {
+    const leftToRight = archIndex % 2 === 0 ? startsLeft : !startsLeft;
+    const orderedIndices = [...indices].sort((a, b) => leftToRight ? a - b : b - a);
+    // Upper and lower displayed contact halves are mirrored. Match the
+    // contact order to the actual travel direction on each arch.
+    const firstSurface = jaw === "top"
+      ? (leftToRight ? "front" : "back")
+      : (leftToRight ? "back" : "front");
+    for (const mapIndex of orderedIndices) {
       for (const surface of [firstSurface, oppositeSurface(firstSurface)]) {
         result.push({
-          key: `floss-${surface}-${segment.jaw}-${mapIndex}`,
-          label: `${surface === (segment.jaw === "top" ? "front" : "back") ? "Right" : "Left"} contact ${segment.jaw === "top" ? "Top" : "Bottom"}`,
-          jaw: segment.jaw,
+          key: `floss-${surface}-${jaw}-${mapIndex}`,
+          label: `${surface === (jaw === "top" ? "front" : "back") ? "Right" : "Left"} contact ${jaw === "top" ? "Top" : "Bottom"}`,
+          jaw,
           surface,
           mapIndices: [mapIndex]
         });
       }
     }
-  }
+  });
   return result;
 }
 

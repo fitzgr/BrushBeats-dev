@@ -37,3 +37,39 @@ test("slider values are bounded and migrated", () => {
   assert.equal(normalizeFlossEdgeSeconds(100),6);
   assert.equal(normalizeFlossEdgeSeconds(-1),2);
 });
+
+test("flossing snakes between jaws on the same side for every rotating start", () => {
+  for (const [top, bottom] of [[14,14],[16,11],[9,10],[1,6],[6,1],[0,5],[4,0],[1,1],[0,0]]) {
+    for (const surface of ["front", "back"]) {
+      for (const startJaw of ["top", "bottom"]) {
+        for (const side of ["left", "right"]) {
+          for (const brushType of ["manual", "electric"]) {
+            for (const brushingHand of ["left", "right"]) {
+              const route = buildSegments(top, bottom, `${surface}-${startJaw}-${side}`, {brushType, brushingHand});
+              const floss = buildFlossingSegments(route);
+              const jaws = [startJaw, startJaw === "top" ? "bottom" : "top"].filter(jaw => (jaw === "top" ? top : bottom) > 0);
+              const expected = [];
+              for (const [archIndex, jaw] of jaws.entries()) {
+                const count = jaw === "top" ? top : bottom;
+                const ltr = archIndex === 0 ? side === "left" : side === "right";
+                const contact = jaw === "top" ? (ltr ? "front" : "back") : (ltr ? "back" : "front");
+                for (let i = 0; i < count; i++) {
+                  const index = ltr ? i : count - 1 - i;
+                  expected.push([jaw, index, contact], [jaw, index, contact === "front" ? "back" : "front"]);
+                }
+              }
+              if (Math.max(top, bottom) > 1) {
+                assert.deepEqual(floss.map(s => [s.jaw, s.mapIndices[0], s.surface]), expected);
+              } else {
+                assert.equal(floss.length, expected.length);
+                assert.equal(new Set(floss.map(s => s.key)).size, expected.length);
+              }
+              const timeline = buildBrushingSessionTimeline({segments: floss, secondsPerTooth: 3, flossing: true});
+              assert.equal(timeline.at(-1)?.endsAt || 0, estimateFlossingBaseSeconds(top,bottom,3));
+            }
+          }
+        }
+      }
+    }
+  }
+});
