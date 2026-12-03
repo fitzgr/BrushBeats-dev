@@ -8,11 +8,11 @@ import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const DEFAULT_HISTORY_LIMIT = 200;
+const historyPath = path.join(__dirname, '../src/generated/versionHistory.json');
 
 function runGit(command, fallback = '') {
   try {
-    return execSync(command, { encoding: 'utf-8' }).trim();
+    return execSync(command, { encoding: 'utf-8', maxBuffer: 16 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   } catch {
     return fallback;
   }
@@ -74,11 +74,11 @@ function getTagsByCommitSha() {
   return commitToTags;
 }
 
-function getGitCommitHistory(limit) {
+function getGitCommitHistory() {
   const tagsByCommitSha = getTagsByCommitSha();
   const raw = runGit(
-    // Use branches and tags only so stash/reflog metadata never appears in app history.
-    `git log --branches --tags --date=iso-strict --pretty=format:"%H%x1f%h%x1f%ad%x1f%an%x1f%s%x1f%b%x1e" -${limit}`,
+    // Follow the deployed revision, including detached HEAD checkouts.
+    `git log HEAD --date=iso-strict --pretty=format:"%H%x1f%h%x1f%ad%x1f%an%x1f%s%x1f%b%x1e"`,
     ''
   );
 
@@ -116,19 +116,44 @@ function getGitCommitHistory(limit) {
     .filter(Boolean);
 }
 
-function buildVersionHistory(limit) {
-  return getGitCommitHistory(limit);
+function buildVersionHistory() {
+  // Cloud builds can use shallow checkouts. Attempt to recover the full ancestry,
+  // but keep the checked-in history when the remote cannot be reached.
+  if (runGit('git rev-parse --is-shallow-repository') === 'true') {
+    try {
+      execSync('git fetch --unshallow --tags origin', { stdio: 'ignore', timeout: 30000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
+    } catch {
+      console.warn('Using the saved history with the available Git commits.');
+    }
+  }
+  let saved = [];
+  try {
+    const parsed = JSON.parse(fs.readFileSync(historyPath, 'utf-8'));
+    if (Array.isArray(parsed)) saved = parsed;
+  } catch {
+    // First build may not have a saved history.
+  }
+  const live = getGitCommitHistory();
+  const shallow = runGit('git rev-parse --is-shallow-repository') === 'true';
+  if (live.length && !shallow) return live;
+  const bySha = new Map();
+  for (const entry of [...live, ...saved]) {
+    if (!entry?.sha || !entry.timestamp || !entry.subject) continue;
+    const previous = bySha.get(entry.sha);
+    if (!previous) bySha.set(entry.sha, entry);
+    else bySha.set(entry.sha, { ...previous, tags: [...new Set([...(previous.tags || []), ...(entry.tags || [])])] });
+  }
+  return [...bySha.values()].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
 }
 
 async function main() {
   try {
     const gitSha = process.env.VITE_GIT_SHA || runGit('git rev-parse HEAD', 'unknown');
-    const versionHistory = buildVersionHistory(DEFAULT_HISTORY_LIMIT);
+    const versionHistory = buildVersionHistory();
 
     const envContent = `VITE_GIT_SHA=${gitSha}\n`;
     const envPath = path.join(__dirname, '../.env.local');
     const generatedDir = path.join(__dirname, '../src/generated');
-    const historyPath = path.join(generatedDir, 'versionHistory.json');
 
     fs.writeFileSync(envPath, envContent, 'utf-8');
     fs.mkdirSync(generatedDir, { recursive: true });
