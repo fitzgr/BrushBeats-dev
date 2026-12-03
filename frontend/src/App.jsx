@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import BPMCalculator from "./components/BPMCalculator";
 import SongList from "./components/SongList";
@@ -6,6 +6,7 @@ import Player from "./components/Player";
 import BrushingGuide from "./components/BrushingGuide";
 import RoutineReminderSettings from "./components/RoutineReminderSettings";
 import { getRoutineReminderMessage, normalizeRoutineReminder } from "./lib/routineReminder";
+import { getNextGuideStepAfterCompletion } from "./lib/guideWorkflow";
 import HouseholdSetupPanel from "./components/HouseholdSetupPanel";
 import HouseholdOverviewPanel from "./components/HouseholdOverviewPanel";
 import HouseholdManagementPanel from "./components/HouseholdManagementPanel";
@@ -384,6 +385,7 @@ function App() {
   });
   const [reminderSettingsOpen, setReminderSettingsOpen] = useState(false);
   const [completedReminder, setCompletedReminder] = useState(null);
+  const [showFlossingHandoff, setShowFlossingHandoff] = useState(false);
   const routineReminder = routineReminders[reminderProfileKey];
 
   function changeRoutineReminder(update) {
@@ -2032,6 +2034,14 @@ function App() {
     });
   }
 
+  const advanceAfterGuideCompletion = useEffectEvent((activity) => {
+    const nextStep = getNextGuideStepAfterCompletion(activity, workflowStep);
+    if (!nextStep) return false;
+    navigateWorkflowStep(nextStep);
+    setShowFlossingHandoff(true);
+    return true;
+  });
+
   useEffect(() => {
     if (!timer.running || brushingPhase !== "running") {
       return;
@@ -2052,11 +2062,12 @@ function App() {
 
     if (remaining <= 0) {
       const activity = sessionActivityRef.current;
+      trackEvent(activity === "floss" ? "flossing_completed" : "brushing_completed");
+      if (advanceAfterGuideCompletion(activity)) return;
       setCompletedReminder({
         profileKey: reminderProfileKey,
         message: getRoutineReminderMessage(routineReminder, activity, new Date())
       });
-      trackEvent(activity === "floss" ? "flossing_completed" : "brushing_completed");
       setBrushingPhase("complete");
     }
   }, [timer.running, brushingPhase, brushingMusicElapsedSeconds, sessionTotalSeconds, reminderProfileKey, routineReminder]);
@@ -2294,6 +2305,7 @@ function App() {
       }
     } else {
       sessionActivityRef.current = isFlossing ? "floss" : "brush";
+      setShowFlossingHandoff(false);
       setCompletedReminder(null);
       prepareNextSessionStartSegment();
       if (brainChallengeEnabled) {
@@ -2455,6 +2467,7 @@ function App() {
 
   function navigateWorkflowStep(nextStep) {
     if (nextStep === workflowStep) return;
+    setShowFlossingHandoff(false);
     setReminderSettingsOpen(false);
     // Switching away from a guide stops the shared prototype session so a
     // flossing run cannot carry over into brushing or vice versa.
@@ -3037,6 +3050,11 @@ function App() {
                     </button>
                   </label>
                 </div>
+              )}
+              {showFlossingHandoff && !isFlossing && brushingPhase === "idle" && (
+                <p className="info-banner" role="status">
+                  {t("brushing.flossingHandoff", { defaultValue: "Flossing complete. Start brushing when you’re ready." })}
+                </p>
               )}
               <BrushingGuide
                 key={`guide-embedded-${workflowStep}-${device.isMobile ? "mobile" : "desktop"}-${values.top}-${values.bottom}-${brushDurationSeconds}`}
