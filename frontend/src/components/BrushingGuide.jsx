@@ -573,15 +573,15 @@ function RowCelebrationCascade({ celebration, reducedMotion, lowPerformanceMode 
   return <canvas className={`row-celebration-cascade${celebration ? " active" : ""}`} ref={canvasRef} aria-hidden="true" />;
 }
 
-function BrushingGuide({ timer, brushingPhase, values, bpmData, selectedBpm, isMobile, brushingMusicElapsedSeconds, startCountdownRemainingMs = 0, rotatingStartCueMs = 1000, sessionStartSegmentKey = null, brushingHand, showStartingHandCue = false, brushType = "manual", hideIntro = false, onCueChange, completionMessage = "", brushControlCue, primaryBrushActionLabel, onPrimaryBrushAction, onRestartBrushing, rotatingStartEnabled = false, onRotatingStartEnabledChange, onRotatingStartInfoClick, extendEnabled = false, onExtendEnabledChange, onExtendInfoClick, brainChallengeEnabled = false, onBrainChallengeEnabledChange, onBrainChallengeInfoClick, sessionTotalSeconds, ageUiProfile, embedded = false, isFlossing = false, enableHygienistFocus = false, hygienistFocusModes = null, onHygienistFocusModesChange = null }) {
+function BrushingGuide({ timer, brushingPhase, values, bpmData, selectedBpm, isMobile, brushingMusicElapsedSeconds, startCountdownRemainingMs = 0, rotatingStartCueMs = 1000, sessionStartSegmentKey = null, brushingHand, showStartingHandCue = false, brushType = "manual", hideIntro = false, onCueChange, completionMessage = "", brushControlCue, primaryBrushActionLabel, onPrimaryBrushAction, onRestartBrushing, rotatingStartEnabled = false, onRotatingStartEnabledChange, onRotatingStartInfoClick, extendEnabled = false, onExtendEnabledChange, onExtendInfoClick, brainChallengeEnabled = false, onBrainChallengeEnabledChange, onBrainChallengeInfoClick, sessionTotalSeconds, ageUiProfile, embedded = false, isFlossing = false, flossSecondsPerEdge = 3, enableHygienistFocus = false, hygienistFocusModes = null, onHygienistFocusModesChange = null }) {
   const resetHoldTimerRef = useRef(null);
   const resetHoldTriggeredRef = useRef(false);
   const RESET_HOLD_MS = 700;
   const { t } = useTranslation();
   const baseSeconds = Number(bpmData?.totalBrushingSeconds || 120);
   const totalSeconds = Number(sessionTotalSeconds || baseSeconds);
-  const topTeeth = Number(values?.top || 16);
-  const bottomTeeth = Number(values?.bottom || 16);
+  const topTeeth = Number(values?.top ?? 16);
+  const bottomTeeth = Number(values?.bottom ?? 16);
   const mapCenter = { x: 180, y: 214 };
   const useChildToothChart = topTeeth <= 10 && bottomTeeth <= 10 && topTeeth + bottomTeeth <= 20;
   const topToothChart = selectVisibleToothChart(useChildToothChart ? CHILD_TOP_TOOTH_CHART : ADULT_TOP_TOOTH_CHART, topTeeth);
@@ -590,8 +590,8 @@ function BrushingGuide({ timer, brushingPhase, values, bpmData, selectedBpm, isM
   const expectedToothActions = totalTeeth * 2;
   const hasAlignedBpmSnapshot = Number(bpmData?.totalTeeth) === totalTeeth && Number.isFinite(Number(bpmData?.secondsPerTooth));
   const fallbackSecondsPerTooth = totalSeconds / Math.max(1, expectedToothActions);
-  const toothDurationSeconds = hasAlignedBpmSnapshot ? Number(bpmData.secondsPerTooth) : fallbackSecondsPerTooth;
-  const timingSourceLabel = hasAlignedBpmSnapshot ? "snapshot" : "live-fallback";
+  const toothDurationSeconds = isFlossing ? flossSecondsPerEdge : hasAlignedBpmSnapshot ? Number(bpmData.secondsPerTooth) : fallbackSecondsPerTooth;
+  const timingSourceLabel = isFlossing ? "floss-edge-setting" : hasAlignedBpmSnapshot ? "snapshot" : "live-fallback";
   const fallbackBpm = bpmData?.searchBpm || bpmData?.musicBpm || bpmData?.baseBpm || bpmData?.rawBpm;
   const guideBpm = Number(selectedBpm) > 0 ? Number(selectedBpm) : Number(fallbackBpm);
   const showTimingDebug = import.meta.env.DEV;
@@ -881,6 +881,14 @@ function BrushingGuide({ timer, brushingPhase, values, bpmData, selectedBpm, isM
     }
 
     if (activeEntry?.type === "transition") {
+      if (isFlossing) {
+        onCueChange({
+          kind: "transition",
+          title: activeEntry.fromLabel.includes("Top") !== activeEntry.toLabel.includes("Top") ? "Switch jaws" : "Reposition floss",
+          detail: activeEntry.toLabel
+        });
+        return;
+      }
       if (activeEntry.pass === "extend") {
         const jawName = activeEntry.toJaw === "top" ? "Top" : "Bottom";
         const surfaceName = isFlossing ? "Contact" : activeEntry.toSurface === "front" ? "Outside" : "Inside";
@@ -970,7 +978,7 @@ function BrushingGuide({ timer, brushingPhase, values, bpmData, selectedBpm, isM
     }
 
     onCueChange(null);
-  }, [activeEntry, activeToothEntry, brushingHand, brushingPhase, focusJawCue, focusStartCue, isExtendPass, nextMoveSeconds, onCueChange, startCountdownRemainingMs, t, timer.running]);
+  }, [activeEntry, activeToothEntry, brushingHand, brushingPhase, focusJawCue, focusStartCue, isExtendPass, isFlossing, nextMoveSeconds, onCueChange, startCountdownRemainingMs, t, timer.running]);
 
   const topPoints = createJawToothLayout({ chart: topToothChart, jaw: "top", child: useChildToothChart, mapCenter });
   const bottomPoints = createJawToothLayout({ chart: bottomToothChart, jaw: "bottom", child: useChildToothChart, mapCenter });

@@ -25,7 +25,7 @@ import { getLanguageFallbackInfo, setPreferredSupportedLanguage } from "./i18n.t
 import { getGeoCountry, getSongs, getYoutubeVideo } from "./api/client";
 import { parsePlayerVideoId } from "./lib/playerVideoId";
 import { calculateBpm } from "./lib/bpm";
-import { buildBrushingSessionTimeline, buildSegments } from "./lib/brushingTimeline";
+import { buildBrushingSessionTimeline, buildSegments, buildFlossingSegments, normalizeFlossEdgeSeconds, DEFAULT_FLOSS_EDGE_SECONDS } from "./lib/brushingTimeline";
 import { buildFocusSurfaceModeMapFromSelector } from "./lib/focusModes";
 import { buildReinforcementPool, pickReinforcementMessage } from "./lib/reinforcementMessages";
 import {
@@ -241,6 +241,7 @@ function buildHouseholdSetupDraft({ household, activeUser, onboardingDraft, user
     rotatingStartIndex: clampValue(Math.floor(Number(onboardingDraft?.rotatingStartIndex ?? userDefaults?.rotatingStartIndex ?? 0) || 0), 0, ROTATING_START_SEGMENT_SEQUENCE.length - 1),
     overlayTheme: onboardingDraft?.overlayTheme || userDefaults?.overlayTheme || OVERLAY_THEME_AUTO,
     brushDurationSeconds: Number(onboardingDraft?.brushDurationSeconds || userDefaults?.brushDurationSeconds || DEFAULT_BRUSH_DURATION_SECONDS),
+    flossSecondsPerEdge: normalizeFlossEdgeSeconds(userDefaults?.flossSecondsPerEdge),
     keyword: onboardingDraft?.keyword || userDefaults?.keyword || "",
     filters: onboardingDraft?.filters || userDefaults?.filters || createInitialSongPreferences(totalTeethCount),
     additionalMembers: Array.isArray(onboardingDraft?.additionalMembers) ? onboardingDraft.additionalMembers : [],
@@ -345,6 +346,7 @@ function App() {
   const [brushType, setBrushType] = useState("manual");
   const [overlayThemeChoice, setOverlayThemeChoice] = useState(OVERLAY_THEME_AUTO);
   const [brushDurationSeconds, setBrushDurationSeconds] = useState(DEFAULT_BRUSH_DURATION_SECONDS);
+  const [flossSecondsPerEdge, setFlossSecondsPerEdge] = useState(DEFAULT_FLOSS_EDGE_SECONDS);
   const [rotatingStartEnabled, setRotatingStartEnabled] = useState(false);
   const [extendEnabled, setExtendEnabled] = useState(true);
   const [rotatingStartIndex, setRotatingStartIndex] = useState(0);
@@ -428,6 +430,17 @@ function App() {
   const enableGuideFocus = isFlossing || enableHygienistFocusExperience;
   const sessionTotalSeconds = useMemo(() => {
     const baseSeconds = Number(bpmData?.totalBrushingSeconds || brushDurationSeconds);
+    if (isFlossing) {
+      const segments = buildFlossingSegments(buildSegments(values.top, values.bottom, sessionStartSegmentKey, {
+        brushingHand: sessionBrushingHand || brushingHand, brushType
+      }));
+      const timeline = buildBrushingSessionTimeline({
+        segments, secondsPerTooth: flossSecondsPerEdge, beatsPerMinute: selectedBrushBpm,
+        focusModes: buildFocusSurfaceModeMapFromSelector(flossFocusModes),
+        extendEnabled, flossing: true
+      });
+      return timeline.at(-1)?.endsAt || 0;
+    }
     if (!extendEnabled || !enableGuideFocus) return baseSeconds;
 
     const focusModes = buildFocusSurfaceModeMapFromSelector(activeGuideFocusModes);
@@ -447,7 +460,7 @@ function App() {
       extendEnabled: true
     });
     return Math.max(baseSeconds, timeline.at(-1)?.endsAt || baseSeconds);
-  }, [bpmData, brushDurationSeconds, brushType, brushingHand, enableGuideFocus, extendEnabled, activeGuideFocusModes, selectedBrushBpm, sessionBrushingHand, sessionStartSegmentKey, values.bottom, values.top]);
+  }, [bpmData, brushDurationSeconds, brushType, brushingHand, enableGuideFocus, extendEnabled, activeGuideFocusModes, selectedBrushBpm, sessionBrushingHand, sessionStartSegmentKey, values.bottom, values.top, isFlossing, flossSecondsPerEdge, flossFocusModes]);
   const supportedLanguageOptions = useMemo(
     () => [
       { value: "en", label: t("settings.supportedLanguage.options.english") },
@@ -645,6 +658,7 @@ function App() {
     lastRotatingPersistedRef.current = { enabled: nextRotatingStartEnabled, index: nextRotatingStartIndex };
     setOverlayThemeChoice(session.overlayTheme || OVERLAY_THEME_AUTO);
     setBrushDurationSeconds(session.brushDurationSeconds || DEFAULT_BRUSH_DURATION_SECONDS);
+    setFlossSecondsPerEdge(normalizeFlossEdgeSeconds(session.flossSecondsPerEdge));
     setHygienistFocusModes(nextFocusModes);
   }
 
@@ -671,6 +685,7 @@ function App() {
         overlayTheme: overlayThemeChoice,
         hygienistFocusModes: normalizedModes,
         brushDurationSeconds,
+        flossSecondsPerEdge,
         userId: activeHouseholdUser?.userId || null,
         savedAt: Date.now()
       });
@@ -1032,6 +1047,7 @@ function App() {
       overlayTheme: overlayThemeChoice,
       hygienistFocusModes,
       brushDurationSeconds,
+      flossSecondsPerEdge,
       userId: activeHouseholdUser?.userId || null,
       savedAt: Date.now()
     });
@@ -1044,7 +1060,7 @@ function App() {
         setRotatingStartPersistStatus("error");
       }
     }
-  }, [brainChallengeEnabled, brainChallengeNextHand, brushDurationSeconds, extendEnabled, brushingHand, brushType, hygienistFocusModes, keyword, overlayThemeChoice, rotatingStartEnabled, rotatingStartIndex, songFilters, storageConsent, values]);
+  }, [brainChallengeEnabled, brainChallengeNextHand, brushDurationSeconds, flossSecondsPerEdge, extendEnabled, brushingHand, brushType, hygienistFocusModes, keyword, overlayThemeChoice, rotatingStartEnabled, rotatingStartIndex, songFilters, storageConsent, values]);
 
   useEffect(() => {
     if (storageConsent !== "granted" || !dbStatus.ready || !activeHouseholdUser?.userId || !preferencesHydratedRef.current) {
@@ -1066,9 +1082,10 @@ function App() {
       overlayTheme: overlayThemeChoice,
       hygienistFocusModes,
       brushDurationSeconds,
+      flossSecondsPerEdge,
       savedAt: Date.now()
     });
-  }, [activeHouseholdUser?.userId, brainChallengeEnabled, brainChallengeNextHand, brushDurationSeconds, extendEnabled, brushingHand, brushType, dbStatus.ready, hygienistFocusModes, keyword, overlayThemeChoice, rotatingStartEnabled, rotatingStartIndex, songFilters, storageConsent, values]);
+  }, [activeHouseholdUser?.userId, brainChallengeEnabled, brainChallengeNextHand, brushDurationSeconds, flossSecondsPerEdge, extendEnabled, brushingHand, brushType, dbStatus.ready, hygienistFocusModes, keyword, overlayThemeChoice, rotatingStartEnabled, rotatingStartIndex, songFilters, storageConsent, values]);
 
   useEffect(() => {
     if (storageConsent !== "granted" || !dbStatus.ready || !activeHouseholdUser?.userId || !preferencesHydratedRef.current) {
@@ -1095,7 +1112,7 @@ function App() {
     // Preferences are already hydrated (from defaults, or the last session
     // when no defaults exist). Resuming music must not replace fresh overlays
     // with stale tooth modes from a previously saved brushing session.
-    setWorkflowStep("brush");
+    setWorkflowStep("floss");
     setAutoRestoredBrushView(true);
     setSelectedSong(lastSession.song);
     setError("");
@@ -2056,10 +2073,10 @@ function App() {
       addFavoriteSong(song);
       setFavoriteSongs((current) => [{ ...song, savedAt: Date.now() }, ...current.filter((item) => toSongKey(item) !== toSongKey(song))].slice(0, 25));
     }
-    // Navigate to step 3 immediately so the user sees the brush page
+    // Navigate to step 3 immediately so the user sees the flossing page
     // while the YouTube lookup runs in the background.
     setAppView("brush");
-    setWorkflowStep("brush");
+    setWorkflowStep("floss");
     return handleSelectSongWithOptions(song, { autoplay: false, source });
   }
 
@@ -2077,7 +2094,7 @@ function App() {
       : "YouTube creator";
 
     setAppView("brush");
-    setWorkflowStep("brush");
+    setWorkflowStep("floss");
     setAutoRestoredBrushView(false);
     setQueuedStoredSongKey("");
     queuedSongRef.current = null;
@@ -2273,7 +2290,9 @@ function App() {
       trackEvent("song_auto_queued", { title: queuedSong.title, artist: queuedSong.artist, trigger: "start_brushing" });
     }
 
-    if (sessionActivityRef.current !== "floss" && storageConsent === "granted" && selectedSong?.title && selectedSong?.artist) {
+    if (storageConsent === "granted" && selectedSong?.title && selectedSong?.artist) {
+      // Save the selected music for the next visit, not as a completed brushing record.
+      repeatSessionBootstrapRef.current = true;
       const sessionToSave = {
         song: {
           title: selectedSong.title,
@@ -2300,6 +2319,7 @@ function App() {
         brainChallengeNextHand,
         hygienistFocusModes,
         brushDurationSeconds,
+        flossSecondsPerEdge,
         savedAt: Date.now()
       };
 
@@ -2318,6 +2338,7 @@ function App() {
         overlayTheme: overlayThemeChoice,
         hygienistFocusModes,
         brushDurationSeconds,
+        flossSecondsPerEdge,
         savedAt: sessionToSave.savedAt
       });
       saveLastSession(sessionToSave);
@@ -2362,9 +2383,12 @@ function App() {
       setPlaybackSeconds(0);
       lastPlaybackTickRef.current = 0;
     } else if (needsSongRestart) {
+      issuePlayerCommand("pause");
       setError(t("brushing.errors.songMayEndEarly", {
         remaining: formatTime(Math.floor(remainingSongSeconds))
       }));
+    } else {
+      issuePlayerCommand("pause");
     }
 
     setBrushingMusicElapsedSeconds(0);
@@ -2453,9 +2477,15 @@ function App() {
     setSongRefreshSeed((prev) => prev + 1);
   }
 
-  function handleSongEnded() {
-    if (brushingPhase !== "running" && brushingPhase !== "countdown") {
-      return;
+  function handleSongEnded(finalSeconds) {
+    if (brushingPhase !== "running" && brushingPhase !== "countdown" && brushingPhase !== "awaitingPlayback") {
+      return false;
+    }
+    if (brushingPhase === "running") {
+      const delta = finalSeconds - lastPlaybackTickRef.current;
+      const finalDelta = typeof lastPlaybackTickRef.current === "number" && delta > 0 && delta <= 5 ? delta : 0;
+      if (Number.isFinite(finalSeconds)) handlePlaybackTick(finalSeconds);
+      if (brushingMusicElapsedSeconds + finalDelta >= sessionTotalSeconds - 0.000001) return false;
     }
 
     trackEvent("song_playback_finished_during_brushing", {
@@ -2464,6 +2494,7 @@ function App() {
       queued_title: queuedSongRef.current?.title,
       queued_artist: queuedSongRef.current?.artist
     });
+    return true;
   }
 
   const subtitle = useMemo(() => {
@@ -2612,13 +2643,13 @@ function App() {
           >
             {t("app.workflow.music")}
           </button>
-          <button type="button" className={`workflow-tab${workflowStep === "floss" ? " active" : ""}`} onClick={() => navigateWorkflowStep("floss")}>Flossing</button>
+          <button type="button" className={`workflow-tab${workflowStep === "floss" ? " active" : ""}`} onClick={() => navigateWorkflowStep("floss")}>3. {t("app.workflow.floss", { defaultValue: "Flossing" })}</button>
           <button
             type="button"
             className={`workflow-tab${workflowStep === "brush" ? " active" : ""}`}
             onClick={() => navigateWorkflowStep("brush")}
           >
-            {t("app.workflow.brush")}
+            4. {t("app.workflow.brush").replace(/^\s*\d+\s*[.)-]?\s*/, "")}
           </button>
       </nav>
 
@@ -2755,7 +2786,7 @@ function App() {
           <section className="brain-challenge-modal" role="dialog" aria-modal="true" aria-labelledby="extend-info-title" onClick={(event) => event.stopPropagation()}>
             <button type="button" className="brain-challenge-close" aria-label="Close" onClick={() => setExtendInfoOpen(false)}>×</button>
             <h3 id="extend-info-title">{isFlossing ? "Focus Areas: how flossing time changes" : "Extend: how brushing time changes"}</h3>
-            {isFlossing ? (<><p><strong>Standard (Extend off):</strong> Flossing stays within your selected session time. Selected focus sides receive extra attention within that time.</p><p><strong>Extend on:</strong> Floss all selected tooth sides during the standard pass, then revisit marked focus areas. The additional pass increases the total session time so you can wrap the floss around each tooth.</p><p>The Extend checkbox controls the extra pass; Focus Areas identifies the tooth sides receiving that attention.</p></>) : (<><p><strong>Standard (Extend off):</strong> Your entire brushing session fits the time you selected. Hygienist-highlighted surfaces get about 1.5× the attention, so other surfaces receive a little less time.</p>
+            {isFlossing ? (<><p><strong>Standard (Extend off):</strong> Every edge receives your selected time; focus sides receive 1.5× that time without shortening other edges.</p><p><strong>Extend on:</strong> Floss all selected tooth sides during the standard pass, then revisit marked focus areas. The additional pass increases the total session time so you can wrap the floss around each tooth.</p><p>The Extend checkbox controls the extra pass; Focus Areas identifies the tooth sides receiving that attention.</p></>) : (<><p><strong>Standard (Extend off):</strong> Your entire brushing session fits the time you selected. Hygienist-highlighted surfaces get about 1.5× the attention, so other surfaces receive a little less time.</p>
             <p><strong>Extend on:</strong> First, every tooth surface gets an equal share of your selected brushing time. After the full-mouth pass, Brush Beats returns only to the highlighted surfaces and gives each the same brushing time again.</p>
             <p>Extend adds that focused second pass <strong>after</strong> your selected time. A two- or three-second starting cue shows the nearest highlighted tooth on the finishing jaw first, when available; short brush-move pauses are added when highlighted surfaces are apart, with more time for top-to-bottom moves. Rotate starting tooth also changes the starting order of this pass.</p></>)}
           </section>
@@ -2791,6 +2822,8 @@ function App() {
             onContinueToMusic={() => setWorkflowStep("music")}
             bpmData={bpmData}
             brushDurationSeconds={brushDurationSeconds}
+            flossSecondsPerEdge={flossSecondsPerEdge}
+            onFlossSecondsPerEdgeChange={setFlossSecondsPerEdge}
             loading={loading.bpm}
             isMobile={device.isMobile}
           />
@@ -2868,9 +2901,7 @@ function App() {
                     {playerData?.playbackWarning || "No playable YouTube video is ready. Return to Music and queue a song."}
                   </p>
                 )}
-                {queuedSongPreview && brushingPhase === "running" && (
-                  <p className="brush-next-song">{t("brushing.upNext", { title: queuedSongPreview.title, artist: queuedSongPreview.artist })}</p>
-                )}
+
               </>
             )}
             {!device.isMobile && (
@@ -2893,7 +2924,7 @@ function App() {
             brushingPhase={brushingPhase}
             isMobile={device.isMobile}
             compactMobileFrame={device.isMobile && isGuideStep}
-            showRestoredSessionBadge={!isFlossing && device.isMobile && autoRestoredBrushView}
+            showRestoredSessionBadge={device.isMobile && autoRestoredBrushView}
             autoplayToken={autoplayToken}
             playbackCommand={playerCommand}
             onPlaybackTick={handlePlaybackTick}
@@ -2936,6 +2967,7 @@ function App() {
                 key={`guide-embedded-${workflowStep}-${device.isMobile ? "mobile" : "desktop"}-${values.top}-${values.bottom}-${brushDurationSeconds}`}
                 bpmData={bpmData}
                 isFlossing={isFlossing}
+                flossSecondsPerEdge={flossSecondsPerEdge}
                 timer={timer}
                 brushingPhase={brushingPhase}
                 values={values}

@@ -1,3 +1,20 @@
+export const DEFAULT_FLOSS_EDGE_SECONDS = 3;
+export const FLOSS_MOVE_SECONDS = 0.5;
+export const FLOSS_JAW_SECONDS = 1;
+
+export function normalizeFlossEdgeSeconds(value) {
+  const numeric = value == null || value === "" ? DEFAULT_FLOSS_EDGE_SECONDS : Number(value);
+  return Number.isFinite(numeric) ? Math.max(2, Math.min(6, Math.round(numeric * 2) / 2)) : DEFAULT_FLOSS_EDGE_SECONDS;
+}
+
+export function estimateFlossingBaseSeconds(top, bottom, edgeSeconds) {
+  const upper = Math.max(0, Math.floor(Number(top) || 0));
+  const lower = Math.max(0, Math.floor(Number(bottom) || 0));
+  return (upper + lower) * 2 * normalizeFlossEdgeSeconds(edgeSeconds)
+    + (Math.max(0, upper - 1) + Math.max(0, lower - 1)) * FLOSS_MOVE_SECONDS
+    + (upper && lower ? FLOSS_JAW_SECONDS : 0);
+}
+
 function splitArch(count) {
   return {
     left: Math.ceil(count / 2),
@@ -234,6 +251,14 @@ function resolveToothDurations(segments, secondsPerTooth, options = {}) {
     };
   });
 
+  if (options.fixedToothTiming) {
+    return weightedEntries.map((entry) => ({
+      ...entry,
+      quadrantIndex: getQuadrantIndex(entry.segmentIndex),
+      durationSeconds: normalizeFlossEdgeSeconds(secondsPerTooth) * entry.weight
+    }));
+  }
+
   // Extend mode uses equal time for every tooth surface across the whole mouth,
   // even when missing teeth make quadrant sizes unequal. Normal mode retains
   // the existing equal-quadrant budgets and 1.5x Extra Care weighting.
@@ -315,9 +340,14 @@ export function buildTimeline(segments, secondsPerTooth, transitionBufferSeconds
       toothCursor += 1;
     });
 
-    if (segmentIndex < segments.length - 1 && (!options.flossing || segment.jaw !== segments[segmentIndex + 1].jaw)) {
+    const nextSegment = segments[segmentIndex + 1];
+    const flossJawMove = options.flossing && nextSegment && segment.jaw !== nextSegment.jaw;
+    const flossToothMove = options.flossing && nextSegment && segment.mapIndices[0] !== nextSegment.mapIndices[0];
+    if (nextSegment && (!options.flossing || flossJawMove || flossToothMove)) {
       const transitionOrder = segmentIndex + 1;
-      const transitionPrompt = buildTransitionPrompt(transitionOrder, transitionCount, transitionBufferSeconds);
+      const transitionPrompt = options.flossing
+        ? { cue: "transition", seconds: flossJawMove ? FLOSS_JAW_SECONDS : FLOSS_MOVE_SECONDS }
+        : buildTransitionPrompt(transitionOrder, transitionCount, transitionBufferSeconds);
 
       timeline.push({
         type: "transition",
@@ -374,6 +404,7 @@ export function buildBrushingSessionTimeline({
     beatsPerMinute,
     flossing,
     uniformToothTiming: extendEnabled,
+    fixedToothTiming: flossing,
     toothWeightResolver: ({ jaw, mapIndex, surface }) => {
       if (extendEnabled) return 1;
       const mode = focusModes.get(`${jaw}:${mapIndex}`);

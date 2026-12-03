@@ -189,10 +189,9 @@ function Player({
 
           if (event.data === window.YT?.PlayerState?.ENDED) {
             stopTickTimer();
-            onSongEndedRef.current?.();
-            // Loop only while an active brushing or flossing session is running.
-            // A paused, stopped, or completed session must not restart playback.
-            if (brushingPhaseRef.current === "running") {
+            const shouldReplay = onSongEndedRef.current?.(playerRef.current?.getCurrentTime?.() ?? 0);
+            // Repeat the same video only while the guide still needs playback.
+            if (shouldReplay !== false && ["running", "countdown", "awaitingPlayback"].includes(brushingPhaseRef.current)) {
               playerRef.current?.seekTo?.(0, true);
               playerRef.current?.playVideo?.();
               onPlaybackTickRef.current?.(0);

@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { estimateFlossingBaseSeconds } from "../lib/brushingTimeline";
 
 function BPMCalculator({
   brushingHand,
@@ -16,6 +17,8 @@ function BPMCalculator({
   onContinueToMusic,
   bpmData,
   brushDurationSeconds,
+  flossSecondsPerEdge = 3,
+  onFlossSecondsPerEdgeChange,
   loading,
   isMobile,
 }) {
@@ -220,6 +223,26 @@ function BPMCalculator({
           </span>
         </label>
       </div>
+
+      <section className="brush-controls-in-calculator" aria-label={t("settings.flossTimingTitle", { defaultValue: "Flossing timing" })}>
+        <h3>{t("settings.flossTimingTitle", { defaultValue: "Flossing timing" })}</h3>
+        <label className="tooth-count-control">
+          <span className="slider-label-row">
+            <span>{t("settings.flossEdgeTime", { defaultValue: "Time per tooth edge" })}</span>
+            <strong className="slider-value-badge">{flossSecondsPerEdge.toFixed(1)} s</strong>
+          </span>
+          <input className="tooth-range-input" type="range" min="2" max="6" step="0.5"
+            value={flossSecondsPerEdge} disabled={isBrushControlsLocked}
+            onChange={(event) => onFlossSecondsPerEdgeChange?.(Number(event.target.value))} />
+          <span className="slider-label-row"><span>2 s</span><span>6 s</span></span>
+        </label>
+        <p aria-live="polite">{t("settings.flossTimeEstimate", {
+          defaultValue: "Estimated standard flossing time: {{time}} · {{edges}} edges (including moves)",
+          time: (() => { const seconds = Math.ceil(estimateFlossingBaseSeconds(values.top, values.bottom, flossSecondsPerEdge)); return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0"); })(),
+          edges: totalTeeth * 2
+        })}</p>
+        <p>{t("settings.flossTimingHint", { defaultValue: "Use two or three gentle C-shaped cleaning strokes on each side. Choose a comfortable pace. Extra Care and the countdown may add time." })}</p>
+      </section>
 
       <p className="form-note">{t("settings.formNote")}</p>
 
