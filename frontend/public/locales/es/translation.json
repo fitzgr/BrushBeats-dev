@@ -403,7 +403,25 @@
       "plus": "Edad aproximada: {{min}}+ {{unit}}"
     },
     "resultsTitle": "Laboratorio de tempo",
-    "resultsTitleMobile": "Tempo rapido"
+    "resultsTitleMobile": "Tempo rapido",
+    "routineReminder": {
+      "title": "Recordatorios después de la rutina",
+      "number": "Recordatorio {{number}}",
+      "enabled": "Mostrar después del cepillado",
+      "message": "Mensaje del recordatorio",
+      "frequency": "Cuándo mostrarlo",
+      "always": "Siempre",
+      "morning": "Solo por la mañana",
+      "evening": "Solo por la tarde o noche",
+      "morningEnd": "La mañana termina a las",
+      "cutoff": "La tarde comienza a las",
+      "remove": "Eliminar recordatorio",
+      "add": "Añadir recordatorio",
+      "note": "Hasta cinco recordatorios aparecen juntos al terminar el cepillado. No son notificaciones programadas.",
+      "storageOff": "El almacenamiento de sesión está desactivado. Los recordatorios se conservarán hasta recargar o cerrar la página.",
+      "edit": "Editar recordatorios",
+      "setup": "Configurar recordatorio"
+    }
   },
   "music": {
     "resultsTitle": "Descubre canciones",

@@ -405,7 +405,25 @@
       "plus": "Approximate age: {{min}}+ {{unit}}"
     },
     "resultsTitle": "Tempo Lab",
-    "resultsTitleMobile": "Quick Tempo"
+    "resultsTitleMobile": "Quick Tempo",
+    "routineReminder": {
+      "title": "After-routine reminders",
+      "number": "Reminder {{number}}",
+      "enabled": "Show after brushing",
+      "message": "Reminder message",
+      "frequency": "When to show it",
+      "always": "Every time",
+      "morning": "Mornings only",
+      "evening": "Evenings only",
+      "morningEnd": "Morning ends at",
+      "cutoff": "Evening starts at",
+      "remove": "Remove reminder",
+      "add": "Add reminder",
+      "note": "Up to five reminders appear together when you finish brushing. These are not scheduled notifications.",
+      "storageOff": "Session storage is off. These reminders will last until you reload or close the page.",
+      "edit": "Edit reminders",
+      "setup": "Set a reminder"
+    }
   },
   "music": {
     "resultsTitle": "Song Discovery",

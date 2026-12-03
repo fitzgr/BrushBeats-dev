@@ -403,7 +403,25 @@
       "plus": "Yaklaşık yaş: {{min}}+ {{unit}}"
     },
     "resultsTitle": "Tempo Laboratuvarı",
-    "resultsTitleMobile": "Hızlı Tempo"
+    "resultsTitleMobile": "Hızlı Tempo",
+    "routineReminder": {
+      "title": "Rutin sonrası hatırlatıcılar",
+      "number": "Hatırlatıcı {{number}}",
+      "enabled": "Fırçalamadan sonra göster",
+      "message": "Hatırlatıcı mesajı",
+      "frequency": "Ne zaman gösterilsin",
+      "always": "Her zaman",
+      "morning": "Yalnızca sabahları",
+      "evening": "Yalnızca akşamları",
+      "morningEnd": "Sabah bitiş saati",
+      "cutoff": "Akşam başlangıç saati",
+      "remove": "Hatırlatıcıyı kaldır",
+      "add": "Hatırlatıcı ekle",
+      "note": "Fırçalamayı bitirdiğinizde en fazla beş hatırlatıcı birlikte görünür. Bunlar zamanlanmış bildirimler değildir.",
+      "storageOff": "Oturum depolaması kapalı. Hatırlatıcılar sayfayı yenileyene veya kapatana kadar kalır.",
+      "edit": "Hatırlatıcıları düzenle",
+      "setup": "Hatırlatıcı ayarla"
+    }
   },
   "music": {
     "resultsTitle": "Şarkı Keşfi",

@@ -5,7 +5,7 @@ import SongList from "./components/SongList";
 import Player from "./components/Player";
 import BrushingGuide from "./components/BrushingGuide";
 import RoutineReminderSettings from "./components/RoutineReminderSettings";
-import { getRoutineReminderMessage, normalizeRoutineReminder } from "./lib/routineReminder";
+import { getRoutineReminderMessages, normalizeRoutineReminders } from "./lib/routineReminder";
 import { getNextGuideStepAfterCompletion } from "./lib/guideWorkflow";
 import HouseholdSetupPanel from "./components/HouseholdSetupPanel";
 import HouseholdOverviewPanel from "./components/HouseholdOverviewPanel";
@@ -388,10 +388,10 @@ function App() {
   const [showFlossingHandoff, setShowFlossingHandoff] = useState(false);
   const routineReminder = routineReminders[reminderProfileKey];
 
-  function changeRoutineReminder(update) {
+  function changeRoutineReminder(reminders) {
     setRoutineReminders((current) => ({
       ...current,
-      [reminderProfileKey]: normalizeRoutineReminder({ ...current[reminderProfileKey], ...update })
+      [reminderProfileKey]: normalizeRoutineReminders(reminders)
     }));
   }
 
@@ -2066,7 +2066,7 @@ function App() {
       if (advanceAfterGuideCompletion(activity)) return;
       setCompletedReminder({
         profileKey: reminderProfileKey,
-        message: getRoutineReminderMessage(routineReminder, activity, new Date())
+        messages: getRoutineReminderMessages(routineReminder, activity, new Date())
       });
       setBrushingPhase("complete");
     }
@@ -2495,13 +2495,15 @@ function App() {
 
   function renderRoutineReminder() {
     if (isFlossing) return null;
-    const message = completedReminder?.profileKey === reminderProfileKey ? completedReminder.message : "";
+    const messages = completedReminder?.profileKey === reminderProfileKey ? completedReminder.messages : [];
     return (
       <>
-        {message && <p className="routine-reminder-message"><strong>{message}</strong></p>}
+        {messages.map((message, index) => (
+          <p key={index} className="routine-reminder-message"><strong>{message}</strong></p>
+        ))}
         <button type="button" className="action-btn secondary" onClick={openRoutineReminderSettings}>
-          {routineReminder?.enabled
-            ? t("settings.routineReminder.edit", { defaultValue: "Edit reminder" })
+          {normalizeRoutineReminders(routineReminder).length > 0
+            ? t("settings.routineReminder.edit", { defaultValue: "Edit reminders" })
             : t("settings.routineReminder.setup", { defaultValue: "Set a reminder" })}
         </button>
       </>
@@ -2901,7 +2903,7 @@ function App() {
             onContinueToMusic={() => setWorkflowStep("music")}
             routineReminderSettings={
               <RoutineReminderSettings
-                settings={normalizeRoutineReminder(routineReminder)}
+                settings={normalizeRoutineReminders(routineReminder)}
                 onChange={changeRoutineReminder}
                 startOpen={reminderSettingsOpen}
                 storageEnabled={storageConsent === "granted"}
