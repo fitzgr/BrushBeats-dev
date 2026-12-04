@@ -36,37 +36,44 @@ export default function SongVideoPicker({ song, onClose, onChoose }) {
       aria-labelledby="song-video-picker-title"
       onCancel={onClose}
     >
-      <header>
-        <h2 id="song-video-picker-title">{t("music.videoPicker.title")}</h2>
+      <header className="song-video-picker-header">
+        <div>
+          <h2 id="song-video-picker-title">{t("music.videoPicker.title")}</h2>
+          <p>{song.title} · {song.artist}</p>
+        </div>
         <button type="button" className="action-btn secondary" onClick={onClose}>{t("music.videoPicker.close")}</button>
       </header>
-      <p>{song.title} · {song.artist}</p>
-      <div role="status">
-        {!result && t("music.videoPicker.loading")}
-        {result?.warning && t("music.videoPicker.error")}
-        {result && !result.warning && !videos.length && t("music.videoPicker.empty")}
-        {videos.length > 0 && !videos.some((video) => video.artistChannel) && t("music.videoPicker.noArtistChannel")}
+      <div className="song-video-picker-body">
+        <div className="song-video-status" role="status">
+          {!result && t("music.videoPicker.loading")}
+          {result?.warning && t("music.videoPicker.error")}
+          {result && !result.warning && !videos.length && t("music.videoPicker.empty")}
+          {videos.length > 0 && !videos.some((video) => video.artistChannel) && t("music.videoPicker.noArtistChannel")}
+        </div>
+        <ul className="song-video-results">
+          {videos.map((video) => {
+            const uploader = video.channelTitle || t("music.videoPicker.unknownUploader");
+            return (
+              <li key={video.videoId}>
+                {video.thumbnailUrl && <img src={video.thumbnailUrl} alt="" loading="lazy" width="96" height="54" />}
+                <div className="song-video-details">
+                  <strong>{uploader}</strong>
+                  {video.artistChannel && <span className="song-video-channel-label">{t("music.videoPicker.artistChannel")}</span>}
+                  <span className="song-video-title">{video.title}</span>
+                </div>
+                <button
+                  type="button"
+                  className="action-btn secondary"
+                  aria-label={t("music.videoPicker.queueVideo", { title: video.title, uploader })}
+                  onClick={() => onChoose(video)}
+                >
+                  {t("common.buttons.queue")}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       </div>
-      <ul className="song-video-results">
-        {videos.map((video) => (
-          <li key={video.videoId}>
-            {video.thumbnailUrl && <img src={video.thumbnailUrl} alt="" loading="lazy" width="96" height="54" />}
-            <div>
-              <strong>{video.title}</strong>
-              <span>{video.channelTitle || t("music.videoPicker.unknownUploader")}</span>
-              {video.artistChannel && <span>{t("music.videoPicker.artistChannel")}</span>}
-            </div>
-            <button
-              type="button"
-              className="action-btn secondary"
-              aria-label={t("music.videoPicker.queueVideo", { title: video.title, uploader: video.channelTitle || t("music.videoPicker.unknownUploader") })}
-              onClick={() => onChoose(video)}
-            >
-              {t("common.buttons.queue")}
-            </button>
-          </li>
-        ))}
-      </ul>
     </dialog>
   );
 }
