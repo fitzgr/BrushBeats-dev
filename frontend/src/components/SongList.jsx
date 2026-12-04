@@ -120,7 +120,7 @@ function SongList({
                 {favoriteKeySet.has(toSongKey(song)) ? t("music.favorites.saved") : t("music.favorites.save")}
               </button>
               <button type="button" onClick={() => onSelectSong(song)}>
-                {t("common.buttons.queue")}
+                {t("music.videoPicker.select")}
               </button>
             </div>
           </li>

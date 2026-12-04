@@ -6836,3 +6836,64 @@ select {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.song-video-picker {
+  width: min(36rem, calc(100% - 2rem));
+  max-height: 85dvh;
+  overflow: auto;
+  padding: 1.25rem;
+  border: 1px solid #334155;
+  border-radius: 1rem;
+  background: #0f172a;
+  color: #f8fafc;
+}
+
+.song-video-picker::backdrop {
+  background: rgb(2 6 23 / 75%);
+}
+
+.song-video-picker header,
+.song-video-results li {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.song-video-picker header {
+  justify-content: space-between;
+}
+
+.song-video-picker h2 {
+  margin: 0;
+}
+
+.song-video-results {
+  list-style: none;
+  padding: 0;
+  margin-bottom: 0;
+}
+
+.song-video-results li {
+  padding: 0.75rem 0;
+  border-top: 1px solid #334155;
+}
+
+.song-video-results img {
+  width: clamp(48px, 15vw, 96px);
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 0.25rem;
+}
+
+.song-video-results li > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.song-video-results span {
+  display: block;
+  color: #cbd5e1;
+  font-size: 0.85rem;
+}

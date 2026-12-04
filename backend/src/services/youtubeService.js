@@ -59,7 +59,7 @@ async function executeSearchVariants(apiKey, requests) {
   return responses;
 }
 
-async function searchYoutubeVideosByQuery({ query, maxResults = 8 }) {
+async function searchYoutubeVideosByQuery({ query, maxResults = 8, channelId }) {
   const apiKey = process.env.YOUTUBE_API_KEY;
 
   if (!apiKey) {
@@ -84,6 +84,7 @@ async function searchYoutubeVideosByQuery({ query, maxResults = 8 }) {
       part: "snippet",
       type: "video",
       q: safeQuery,
+      ...(channelId && { channelId }),
       maxResults: safeMaxResults,
       videoEmbeddable: "true",
       videoSyndicated: "true",
@@ -103,6 +104,7 @@ async function searchYoutubeVideosByQuery({ query, maxResults = 8 }) {
         videoId,
         title: item?.snippet?.title || null,
         channelTitle: item?.snippet?.channelTitle || null,
+        channelId: item?.snippet?.channelId || null,
         publishedAt: item?.snippet?.publishedAt || null,
         thumbnailUrl:
           item?.snippet?.thumbnails?.medium?.url ||
@@ -118,6 +120,54 @@ async function searchYoutubeVideosByQuery({ query, maxResults = 8 }) {
     items,
     query: safeQuery
   };
+}
+
+// Channel IDs confirmed against the artists' YouTube pages.
+const artistChannels = new Map([
+  ["taylor swift", "UCqECaJ8Gagnn7YCbPEzWH6g"],
+  ["the beatles", "UCc4K7bAqpdBP8jh1j9XZAww"]
+]);
+
+function decodeSearchText(value) {
+  return String(value ?? "").replace(/&(amp|apos|quot|lt|gt|#39);/gi, (entity) => ({
+    "&amp;": "&", "&apos;": "'", "&quot;": '"', "&lt;": "<", "&gt;": ">", "&#39;": "'"
+  })[entity.toLowerCase()]);
+}
+
+function normalizeMatchText(value) {
+  return String(value ?? "").normalize("NFKD").replace(/\p{M}/gu, "")
+    .toLowerCase().replace(/[’']/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+function includesPhrase(text, phrase) {
+  return Boolean(phrase) && ` ${normalizeMatchText(text)} `.includes(` ${phrase} `);
+}
+
+async function findSongVideos({ title, artist }) {
+  const songName = normalizeMatchText(title);
+  const artistName = normalizeMatchText(artist);
+  const artistChannelId = artistChannels.get(artistName);
+  const quotedTitle = `"${title.replaceAll('"', '')}"`;
+  const query = `${quotedTitle} "${artist.replaceAll('"', '')}"`;
+  const [general, official] = await Promise.all([
+    searchYoutubeVideosByQuery({ query, maxResults: 15 }),
+    artistChannelId
+      ? searchYoutubeVideosByQuery({ query: quotedTitle, channelId: artistChannelId })
+      : { items: [] }
+  ]);
+  if (general.warning) return general;
+
+  const matches = new Map();
+  for (const item of [...official.items, ...general.items]) {
+    const artistChannel = Boolean(artistChannelId) && item.channelId === artistChannelId;
+    const videoTitle = decodeSearchText(item.title);
+    const channelTitle = decodeSearchText(item.channelTitle);
+    if (!includesPhrase(videoTitle, songName)) continue;
+    if (!artistChannel && !includesPhrase(videoTitle, artistName) && !includesPhrase(channelTitle, artistName)) continue;
+    matches.set(item.videoId, { ...item, title: videoTitle, channelTitle, artistChannel });
+  }
+
+  return { items: [...matches.values()].sort((a, b) => Number(b.artistChannel) - Number(a.artistChannel)) };
 }
 
 async function searchYoutubeVideo({ title, artist, context = {} }) {
@@ -176,5 +226,6 @@ async function searchYoutubeVideo({ title, artist, context = {} }) {
 module.exports = {
   searchYoutubeVideo,
   searchYoutubeVideosByQuery,
+  findSongVideos,
   buildUserMusicContext
 };

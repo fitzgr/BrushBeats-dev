@@ -430,6 +430,18 @@
     "resultsTitleMobile": "Song Picks",
     "introDesktop": "Find tracks near your target BPM using GetSongBPM + optional keyword filters.",
     "introMobile": "Find tracks near your target BPM.",
+    "videoPicker": {
+      "select": "Select",
+      "title": "Choose a YouTube video",
+      "close": "Close",
+      "loading": "Finding matching videos…",
+      "error": "YouTube search is unavailable. Close this panel and try again.",
+      "empty": "No matching videos were found. Choose another song.",
+      "noArtistChannel": "No confirmed artist-channel upload was found in these results.",
+      "artistChannel": "Artist channel",
+      "unknownUploader": "Unknown uploader",
+      "queueVideo": "Queue {{title}} from {{uploader}}"
+    },
     "noteDesktop": "Use regenerate to pull a fresh set at the same BPM range and discover different artists.",
     "noteMobile": "Tap regenerate for fresh songs.",
     "randomFiltersNote": "Danceability and acousticness start at random values each time the page loads.",

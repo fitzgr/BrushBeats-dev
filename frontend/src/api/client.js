@@ -90,6 +90,11 @@ export function getYoutubeVideo({ title, artist }) {
   return request(`/api/youtube?${params.toString()}`);
 }
 
+export function getSongVideos({ title, artist }) {
+  const params = new URLSearchParams({ title, artist });
+  return request(`/api/youtube/song-videos?${params.toString()}`);
+}
+
 export function searchYoutubeVideos({ query, maxResults = 8 }) {
   const params = new URLSearchParams({
     q: String(query || "").trim(),

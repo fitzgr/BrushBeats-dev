@@ -1,5 +1,5 @@
 const express = require("express");
-const { searchYoutubeVideo, searchYoutubeVideosByQuery } = require("../services/youtubeService");
+const { searchYoutubeVideo, searchYoutubeVideosByQuery, findSongVideos } = require("../services/youtubeService");
 const { youtubeCache } = require("../utils/cache");
 const { sanitizeText } = require("../utils/inputValidation");
 
@@ -36,6 +36,29 @@ router.get("/search", async (req, res, next) => {
       });
     }
 
+    return next(error);
+  }
+});
+
+router.get("/song-videos", async (req, res, next) => {
+  try {
+    const title = sanitizeText(req.query.title, { maxLength: 120 });
+    const artist = sanitizeText(req.query.artist, { maxLength: 120 });
+    if (!title || !artist) {
+      return res.status(400).json({ error: "title and artist are required" });
+    }
+
+    const cacheKey = JSON.stringify(["song-videos", title.toLowerCase(), artist.toLowerCase()]);
+    const cached = youtubeCache.get(cacheKey);
+    if (cached) return res.json(cached);
+
+    const result = await findSongVideos({ title, artist });
+    if (!result.warning) youtubeCache.set(cacheKey, result);
+    return res.json(result);
+  } catch (error) {
+    if (error.response?.status === 403) {
+      return res.status(429).json({ error: "YouTube video search is temporarily unavailable." });
+    }
     return next(error);
   }
 });

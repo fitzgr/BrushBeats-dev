@@ -2,6 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } fro
 import { useTranslation } from "react-i18next";
 import BPMCalculator from "./components/BPMCalculator";
 import SongList from "./components/SongList";
+import SongVideoPicker from "./components/SongVideoPicker";
 import Player from "./components/Player";
 import BrushingGuide from "./components/BrushingGuide";
 import RoutineReminderSettings from "./components/RoutineReminderSettings";
@@ -25,7 +26,7 @@ import { completeHouseholdOnboarding, saveHouseholdOnboardingDraft, setHousehold
 import { createBrushingSession, logToothChange, updateUser } from "./db/storeHelpers";
 import { getUserScopedState, saveUserScopedDefaults, saveUserScopedFavoriteSongs, saveUserScopedLastSession } from "./db/userScopedStateService";
 import { getLanguageFallbackInfo, setPreferredSupportedLanguage } from "./i18n.ts";
-import { getGeoCountry, getSongs, getYoutubeVideo } from "./api/client";
+import { getGeoCountry, getSongs } from "./api/client";
 import { parsePlayerVideoId } from "./lib/playerVideoId";
 import { calculateBpm } from "./lib/bpm";
 import { buildBrushingSessionTimeline, buildSegments, buildFlossingSegments, normalizeFlossEdgeSeconds, DEFAULT_FLOSS_EDGE_SECONDS } from "./lib/brushingTimeline";
@@ -310,9 +311,8 @@ function App() {
   const [songDurationSeconds, setSongDurationSeconds] = useState(0);
   const [brushingMusicElapsedSeconds, setBrushingMusicElapsedSeconds] = useState(0);
   const [countdownRemainingMs, setCountdownRemainingMs] = useState(0);
-  const [autoplayToken, setAutoplayToken] = useState(0);
   const [isSongPoolExhausted, setIsSongPoolExhausted] = useState(false);
-  const [loading, setLoading] = useState({ bpm: false, songs: false, player: false });
+  const [loading, setLoading] = useState({ bpm: false, songs: false });
   const [backendStatus, setBackendStatus] = useState("");
   const [dbRetrying, setDbRetrying] = useState(false);
   const [error, setError] = useState("");
@@ -364,6 +364,7 @@ function App() {
   const [sessionStartSegmentKey, setSessionStartSegmentKey] = useState(null);
   const [brushControlCue, setBrushControlCue] = useState(null);
   const [queuedSongPreview, setQueuedSongPreview] = useState(null);
+  const [videoPicker, setVideoPicker] = useState(null);
   const [playerCommand, setPlayerCommand] = useState({ type: "idle", nonce: 0 });
   const [autoRestoredBrushView, setAutoRestoredBrushView] = useState(false);
   const [geoCountry, setGeoCountry] = useState(null);
@@ -428,10 +429,8 @@ function App() {
   const preferencesHydratedRef = useRef(false);
   const repeatSessionBootstrapRef = useRef(false);
   const restoredSessionRef = useRef(null);
-  const latestVideoLookupRef = useRef(0);
   const lastCompletionMessageRef = useRef("");
   const trackedMigrationNoticeRef = useRef(null);
-  const selectSongWithOptionsRef = useRef(null);
   const sessionStartedAtRef = useRef(null);
   const loggedCompletedSessionRef = useRef(null);
   const previousTrackedTeethRef = useRef(null);
@@ -1152,12 +1151,12 @@ function App() {
     setError("");
     setBpmData(lastSession.bpmSnapshot || null);
 
-    if (lastSession.youtube?.embedUrl) {
+    if (parsePlayerVideoId(lastSession.youtube)) {
       setPlayerData(lastSession.youtube);
       return;
     }
 
-    void selectSongWithOptionsRef.current?.(lastSession.song, { autoplay: false });
+    setWorkflowStep("music");
   }, [lastSession, storageConsent]);
 
   useEffect(() => {
@@ -1715,17 +1714,15 @@ function App() {
     }
   }
 
-  async function handleQueueStoredSong(song, source = "favorites") {
-    if (!song?.title || !song?.artist) {
-      return;
-    }
+  function handleQueueStoredSong(song, source = "favorites") {
+    if (!song?.title || !song?.artist) return;
 
-    await handleSelectSong(song, source);
-    trackEvent("stored_song_queued", {
-      source,
-      title: song.title,
-      artist: song.artist
-    });
+    const storedVideoId = normalizeYoutubeVideoId(song.youtubeVideoId);
+    if (storedVideoId) {
+      handleQueueVideo(song, source, { videoId: storedVideoId });
+    } else {
+      setVideoPicker({ song, source });
+    }
   }
 
   function handleToggleFavoriteSong(song) {
@@ -1823,7 +1820,7 @@ function App() {
   }, [bpmData?.searchBpm, keyword, songFilters.acousticness, songFilters.danceability, songFilters.tolerance, songRefreshSeed, totalTeeth]);
 
   useEffect(() => {
-    if (!loading.bpm && !loading.songs && !loading.player) {
+    if (!loading.bpm && !loading.songs) {
       setBackendStatus("");
       return;
     }
@@ -1840,7 +1837,7 @@ function App() {
       window.clearTimeout(infoTimer);
       window.clearTimeout(detailTimer);
     };
-  }, [loading.bpm, loading.player, loading.songs, t]);
+  }, [loading.bpm, loading.songs, t]);
 
   useEffect(() => {
     let cancelled = false;
@@ -2111,7 +2108,19 @@ function App() {
     setSongDurationSeconds(Number(duration) || 0);
   }
 
-  async function handleSelectSong(song, source = "generated") {
+  function handleQueueVideo(song, source, video) {
+    const videoId = normalizeYoutubeVideoId(video?.videoId);
+    if (!videoId) return;
+
+    const queuedSong = { ...song, youtubeVideoId: videoId };
+    setVideoPicker(null);
+    setSelectedSong(queuedSong);
+    setPlayerData({ ...video, videoId, embedUrl: buildYoutubeEmbedUrl(videoId) });
+    setSongDurationSeconds(0);
+    setError("");
+    if (source === "favorites" || source === "lastSession") {
+      trackEvent("stored_song_queued", { source, title: song.title, artist: song.artist });
+    }
     trackEvent("song_selected", { title: song.title, artist: song.artist, source });
     setAutoRestoredBrushView(false);
     setQueuedStoredSongKey(source === "favorites" || source === "lastSession" ? toSongKey(song) : "");
@@ -2120,19 +2129,18 @@ function App() {
       selectionSource: source,
       selectedTitle: song.title,
       selectedArtist: song.artist,
-      youtubeQueryMode: "direct-title-artist"
+      youtubeMatchedTitle: video?.title || null,
+      youtubeMatchedChannel: video?.channelTitle || null,
+      youtubeQueryMode: "user-selected-video"
     }));
     queuedSongRef.current = null;
     setQueuedSongPreview(null);
     if (storageConsent === "granted") {
-      addFavoriteSong(song);
-      setFavoriteSongs((current) => [{ ...song, savedAt: Date.now() }, ...current.filter((item) => toSongKey(item) !== toSongKey(song))].slice(0, 25));
+      addFavoriteSong(queuedSong);
+      setFavoriteSongs((current) => [{ ...queuedSong, savedAt: Date.now() }, ...current.filter((item) => toSongKey(item) !== toSongKey(song))].slice(0, 25));
     }
-    // Navigate to step 3 immediately so the user sees the flossing page
-    // while the YouTube lookup runs in the background.
     setAppView("brush");
     setWorkflowStep("floss");
-    return handleSelectSongWithOptions(song, { autoplay: false, source });
   }
 
   const preloadSharedYoutubeVideo = useCallback((videoId, videoTitle = "Artist Spotlight Video", source = "shared-video-id") => {
@@ -2212,73 +2220,6 @@ function App() {
     });
   }, [selectedSong, workflowStep, isGuideStep]);
 
-  async function handleSelectSongWithOptions(song, options = { autoplay: false, source: "generated" }) {
-    const lookupId = latestVideoLookupRef.current + 1;
-    latestVideoLookupRef.current = lookupId;
-    setSelectedSong(song);
-    setSongDurationSeconds(0);
-    // Don't show the previous song's video while locating this song.
-    setPlayerData(null);
-    if (!loading.player) {
-      setLoading((prev) => ({ ...prev, player: true }));
-    }
-
-    try {
-      const video = await getYoutubeVideo({
-        title: song.title,
-        artist: song.artist
-      });
-
-      if (lookupId !== latestVideoLookupRef.current) {
-        return null;
-      }
-
-      const playableVideoId = parsePlayerVideoId(video);
-      if (!playableVideoId) {
-        const playbackWarning = video?.warning === "YOUTUBE_API_KEY is not configured."
-          ? "YouTube video search is not configured on this server. Add YOUTUBE_API_KEY in Render to enable music videos."
-          : "No playable YouTube video was found for this song. Return to Music and queue another track.";
-        setPlayerData({ playbackWarning });
-        setError("");
-        return null;
-      }
-      setPlayerData(video);
-      setSongsDebugInfo((previous) => ({
-        ...(previous || {}),
-        selectionSource: options.source || previous?.selectionSource || "generated",
-        selectedTitle: song.title,
-        selectedArtist: song.artist,
-        youtubeMatchedTitle: video?.title || null,
-        youtubeMatchedChannel: video?.channelTitle || null,
-        youtubeQueryMode: "direct-title-artist"
-      }));
-
-      // The caller already selected a guide tab. Do not override a tab
-      // the user chose while this asynchronous lookup was in flight.
-
-      if (options.autoplay && video?.embedUrl) {
-        setAutoplayToken((prev) => prev + 1);
-      }
-
-      setError("");
-      return video;
-    } catch (err) {
-      if (lookupId !== latestVideoLookupRef.current) {
-        return null;
-      }
-      setError("");
-      setPlayerData({
-        playbackWarning: "YouTube video search failed. Check the backend connection or try another song."
-      });
-      return null;
-    } finally {
-      if (lookupId === latestVideoLookupRef.current) {
-        setLoading((prev) => ({ ...prev, player: false }));
-      }
-    }
-  }
-  selectSongWithOptionsRef.current = handleSelectSongWithOptions;
-
   function startBrushing(options = {}) {
     if ((bpmData?.totalTeeth || 0) <= 0) {
       setError(t("brushing.errors.needsTeeth"));
@@ -2354,7 +2295,8 @@ function App() {
         song: {
           title: selectedSong.title,
           artist: selectedSong.artist,
-          bpm: selectedSong.bpm
+          bpm: selectedSong.bpm,
+          youtubeVideoId: selectedSong.youtubeVideoId
         },
         youtube: playerData?.embedUrl
           ? {
@@ -2467,6 +2409,7 @@ function App() {
 
   function navigateWorkflowStep(nextStep) {
     if (nextStep === workflowStep) return;
+    setVideoPicker(null);
     setShowFlossingHandoff(false);
     setReminderSettingsOpen(false);
     // Switching away from a guide stops the shared prototype session so a
@@ -2932,7 +2875,7 @@ function App() {
                     className={`action-btn secondary${queuedStoredSongKey === toSongKey(lastSession.song) ? " is-queued" : ""}`}
                     onClick={() => handleQueueStoredSong(lastSession.song, "lastSession")}
                   >
-                    {queuedStoredSongKey === toSongKey(lastSession.song) ? t("common.buttons.queued") : t("common.buttons.queue")}
+                    {queuedStoredSongKey === toSongKey(lastSession.song) ? t("common.buttons.queued") : t(lastSession.song.youtubeVideoId ? "common.buttons.queue" : "music.videoPicker.select")}
                   </button>
                 </div>
               )}
@@ -2945,13 +2888,21 @@ function App() {
                       className={`action-btn secondary${queuedStoredSongKey === toSongKey(song) ? " is-queued" : ""}`}
                       onClick={() => handleQueueStoredSong(song, "favorites")}
                     >
-                      {queuedStoredSongKey === toSongKey(song) ? t("common.buttons.queued") : t("common.buttons.queue")}
+                      {queuedStoredSongKey === toSongKey(song) ? t("common.buttons.queued") : t(song.youtubeVideoId ? "common.buttons.queue" : "music.videoPicker.select")}
                     </button>
                     <button type="button" className="action-btn secondary" onClick={() => handleToggleFavoriteSong(song)}>{t("music.favorites.remove")}</button>
                   </div>
                 </div>
               ))}
             </section>
+          )}
+          {videoPicker && (
+            <SongVideoPicker
+              key={toSongKey(videoPicker.song)}
+              song={videoPicker.song}
+              onClose={() => setVideoPicker(null)}
+              onChoose={(video) => handleQueueVideo(videoPicker.song, videoPicker.source, video)}
+            />
           )}
           <SongList
             songs={songs}
@@ -2969,7 +2920,7 @@ function App() {
             onCommitDanceability={(value) => commitSongFilter("danceability", value)}
             onCommitAcousticness={(value) => commitSongFilter("acousticness", value)}
             onKeywordChange={setKeyword}
-            onSelectSong={handleSelectSong}
+            onSelectSong={(song) => setVideoPicker({ song, source: "generated" })}
             onRegenerate={regenerateSongs}
             favorites={favoriteSongs}
             onToggleFavorite={handleToggleFavoriteSong}
@@ -2984,8 +2935,7 @@ function App() {
             {selectedSong && (
               <>
                 <p className="brush-selected-song">{t("brushing.selectedSong", { title: selectedSong.title, artist: selectedSong.artist })}</p>
-                {loading.player && <p className="info-banner" role="status">Finding a YouTube video for this song…</p>}
-                {!loading.player && !parsePlayerVideoId(playerData) && (
+                {!parsePlayerVideoId(playerData) && (
                   <p className="error-banner" role="alert">
                     {playerData?.playbackWarning || "No playable YouTube video is ready. Return to Music and queue a song."}
                   </p>
@@ -3010,12 +2960,10 @@ function App() {
           <Player
             selectedSong={selectedSong}
             playerData={playerData}
-            loading={loading.player}
             brushingPhase={brushingPhase}
             isMobile={device.isMobile}
             compactMobileFrame={device.isMobile && isGuideStep}
             showRestoredSessionBadge={device.isMobile && autoRestoredBrushView}
-            autoplayToken={autoplayToken}
             playbackCommand={playerCommand}
             onPlaybackTick={handlePlaybackTick}
             onPlaybackDurationChange={handlePlaybackDurationChange}
